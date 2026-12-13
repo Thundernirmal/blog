@@ -644,12 +644,12 @@
      a block with data-enter only as it approaches from below, for one short, soft entrance. */
   @media (prefers-reduced-motion: no-preference) {
     [data-enter]:not(:focus-within) {
-      animation: enter var(--motion-enter) var(--ease-out-expo) var(--reveal-delay, 0s) backwards;
+      animation: content-enter var(--motion-enter) var(--ease-out-expo) var(--reveal-delay, 0s) backwards;
     }
 
     /* Search results arrive all at once, so the first few cascade by the same short step. */
     .pagefind-ui .pf-result {
-      animation: enter var(--motion-enter) var(--ease-out-expo) backwards;
+      animation: content-enter var(--motion-enter) var(--ease-out-expo) backwards;
     }
 
     .pagefind-ui .pf-result:nth-child(2) {
@@ -661,7 +661,8 @@
     }
   }
 
-  @keyframes enter {
+  /* Not "enter": tw-animate-css defines @keyframes enter later in the cascade, which would replace this. */
+  @keyframes content-enter {
     from {
       opacity: 0.65;
       translate: 0 7px;

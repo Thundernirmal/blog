@@ -254,11 +254,15 @@ test('content is visible on load and only blocks scrolling in from below get the
   await expect(rows.first()).toBeVisible();
   expect(await rows.first().evaluate((node) => [getComputedStyle(node).animationName, getComputedStyle(node).opacity])).toEqual(['none', '1']);
 
-  // The last row starts well below the fold; scrolling down to it plays the short "enter" animation once.
+  // The last row starts well below the fold; scrolling down to it plays the short "content-enter" animation once.
   const last = rows.last();
+  // Record the animation's name and starting frame, so a keyframes name clash that swaps in another animation fails.
   await last.evaluate((node) => {
     new MutationObserver(() => {
-      if (node.hasAttribute('data-enter')) (window as Window & { entered?: string }).entered = getComputedStyle(node).animationName;
+      if (!node.hasAttribute('data-enter')) return;
+      const effect = node.getAnimations()[0]?.effect as KeyframeEffect | undefined;
+      const from = effect?.getKeyframes()[0];
+      (window as Window & { entered?: string }).entered = `${getComputedStyle(node).animationName} ${from?.opacity} ${from?.translate}`;
     }).observe(node, { attributes: true, attributeFilter: ['data-enter'] });
   });
   // Scroll in small steps, as a reader would; a single jump lands the row in the upper half, where it stays still.
@@ -272,7 +276,7 @@ test('content is visible on load and only blocks scrolling in from below get the
         }),
     );
   }
-  await expect.poll(() => page.evaluate(() => (window as Window & { entered?: string }).entered)).toBe('enter');
+  await expect.poll(() => page.evaluate(() => (window as Window & { entered?: string }).entered)).toBe('content-enter 0.65 0px 7px');
   await expect(last).not.toHaveAttribute('data-enter');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
