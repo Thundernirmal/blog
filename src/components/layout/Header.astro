@@ -20,11 +20,11 @@ const links = [
 ---
 
 {/* Modelled on nirmalkatariya.com's header: a mono path-style wordmark ("~/notes", as the portfolio's "~/nirmal"), uppercase tracked links with a mauve underline for
-    the current page, and an icon-only theme toggle. Its rule appears once the page scrolls. */}
+    the current section, a search utility, and an icon-only theme toggle. It stays in view at every scroll position on every
+    screen, as on desktop, and its rule appears once the page scrolls. */}
 <header
   class="site-header sticky top-0 z-20 border-b bg-background"
   data-site-header
-  data-scroll-state="visible"
   transition:name="site-header"
   transition:animate="none"
 >
@@ -56,16 +56,20 @@ const links = [
           </span>
         </a>
       ))}
-      {/* Icon-only on phones (an 18px glyph in a 44px target), labelled from the first desktop width. */}
-      <a href="/search/" aria-current={isSearch ? 'page' : undefined} class="site-nav-link site-nav-search" data-search-link data-astro-prefetch="hover">
-        <span class="site-nav-label">
-          <SearchIcon className="site-nav-icon site-nav-search-icon" size={15} strokeWidth={2} aria-hidden="true" />
-          <span class="sr-only sm:not-sr-only">Search</span>
-          {isSearch && <span class="site-nav-underline" aria-hidden="true" data-nav-underline></span>}
-        </span>
-        <span class="sr-only"> articles</span>
-        {/* "Ctrl K" until the script below finds an Apple keyboard, as on the portfolio. */}
-        <span class="kbd keyboard-hint ml-0.5 hidden sm:inline-flex" aria-hidden="true" data-mod-key>Ctrl K</span>
+      {/* Search is a utility rather than a section: no underline, but a mauve tint inside a hairline box when current.
+          Phones show only its 18px glyph, centred in a 44px target like the theme toggle's. The ⌘K / Ctrl+K shortcut is
+          announced through aria-keyshortcuts and shown in the hover title, which the script below makes platform-aware. */}
+      <a
+        href="/search/"
+        aria-current={isSearch ? 'page' : undefined}
+        aria-keyshortcuts="Control+K"
+        title="Search articles (Ctrl+K)"
+        class="site-nav-link site-nav-search"
+        data-search-link
+        data-astro-prefetch="hover"
+      >
+        <SearchIcon className="site-nav-search-icon" size={15} strokeWidth={2} aria-hidden="true" />
+        <span class="site-nav-search-label">Search<span class="sr-only"> articles</span></span>
       </a>
       <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" class="site-nav-link hidden lg:inline-flex">
         GitHub
@@ -99,31 +103,26 @@ const links = [
   initMotion();
   initNavUnderline();
 
-  // While the router is changing page, the outgoing page's search field may still be in the DOM, and
-  // the phone header holds still so the outgoing snapshot is taken with it fully in view.
+  // While the router is changing page, the outgoing page's search field may still be in the DOM.
   let navigating = false;
-  document.addEventListener('astro:before-preparation', () => {
-    navigating = true;
-    const header = document.querySelector<HTMLElement>('[data-site-header]');
-    if (!header || (header.dataset.scrollState === 'visible' && header.getAnimations().length === 0)) return;
-    // Finish any reveal at once, rather than letting the snapshot catch the header part-way in.
-    header.toggleAttribute('data-settling', true);
-    header.dataset.scrollState = 'visible';
-    header.getBoundingClientRect();
-    requestAnimationFrame(() => requestAnimationFrame(() => header.removeAttribute('data-settling')));
-  });
+  document.addEventListener('astro:before-preparation', () => (navigating = true));
   document.addEventListener('astro:page-load', () => (navigating = false));
 
+  // The search link names its shortcut for this platform: ⌘K on Apple keyboards, Ctrl+K elsewhere,
+  // as on the portfolio. Title and aria-keyshortcuts change no layout, so nothing shifts.
   const isApple = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const syncShortcutHints = () => {
-    for (const hint of document.querySelectorAll('[data-mod-key]')) hint.textContent = isApple ? '⌘K' : 'Ctrl K';
+    for (const link of document.querySelectorAll<HTMLElement>('[data-search-link]')) {
+      link.setAttribute('aria-keyshortcuts', isApple ? 'Meta+K' : 'Control+K');
+      link.title = `Search articles (${isApple ? '⌘K' : 'Ctrl+K'})`;
+    }
   };
-  // after-swap runs before the incoming page is painted, so the hint never flips on screen.
+  // after-swap runs before the incoming page is painted, so the hint is right from the first frame.
   document.addEventListener('astro:after-swap', syncShortcutHints);
   syncShortcutHints();
 
   let brandObserver: IntersectionObserver | undefined;
-  let cleanUpSmartHeader: (() => void) | undefined;
+  let cleanUpHeaderState: (() => void) | undefined;
 
   const setupScrollBrand = () => {
     brandObserver?.disconnect();
@@ -157,8 +156,10 @@ const links = [
     brandObserver.observe(homeTitle);
   };
 
-  const setupSmartHeader = () => {
-    cleanUpSmartHeader?.();
+  // The header is sticky and always in view; script only keeps its rule, reading progress and the
+  // height that scroll-padding uses for anchors and focus in step with the page.
+  const setupHeaderState = () => {
+    cleanUpHeaderState?.();
 
     const header = document.querySelector<HTMLElement>('[data-site-header]');
     if (!header) return;
@@ -166,16 +167,7 @@ const links = [
     const root = document.documentElement;
     const progress = header.querySelector<HTMLElement>('[data-reading-progress]');
     const article = document.querySelector<HTMLElement>('article[data-pagefind-body]');
-    const mobileQuery = window.matchMedia('(max-width: 639px)');
-    let lastY = window.scrollY;
-    let direction: 'up' | 'down' = 'up';
-    let directionDistance = 0;
     let animationFrame = 0;
-
-    const setVisible = (visible: boolean) => {
-      header.dataset.scrollState = visible ? 'visible' : 'hidden';
-    };
-    const syncScrolled = () => header.toggleAttribute('data-scrolled', window.scrollY > 8);
 
     const updateHeaderHeight = () => {
       root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
@@ -184,41 +176,19 @@ const links = [
     const update = () => {
       animationFrame = 0;
       const currentY = Math.max(window.scrollY, 0);
-      const delta = currentY - lastY;
-      const nextDirection = delta > 0 ? 'down' : delta < 0 ? 'up' : direction;
-
-      if (nextDirection !== direction) {
-        direction = nextDirection;
-        directionDistance = 0;
-      }
-      directionDistance += Math.abs(delta);
-
-      if (navigating || !mobileQuery.matches || currentY <= 80 || header.matches(':focus-within')) {
-        setVisible(true);
-      } else if (direction === 'down' && directionDistance >= 24) {
-        setVisible(false);
-        directionDistance = 0;
-      } else if (direction === 'up' && directionDistance >= 10) {
-        setVisible(true);
-        directionDistance = 0;
-      }
+      header.toggleAttribute('data-scrolled', currentY > 8);
 
       if (progress && article) {
-        const articleTop = article.offsetTop;
         const availableDistance = Math.max(article.offsetHeight - window.innerHeight, 1);
-        const value = Math.min(Math.max((currentY - articleTop) / availableDistance, 0), 1);
+        const value = Math.min(Math.max((currentY - article.offsetTop) / availableDistance, 0), 1);
         progress.style.setProperty('--reading-progress', String(value));
       }
-
-      syncScrolled();
-      lastY = currentY;
     };
 
     const requestUpdate = () => {
       if (animationFrame === 0) animationFrame = window.requestAnimationFrame(update);
     };
 
-    const revealForNavigation = () => setVisible(true);
     const resizeObserver = new ResizeObserver(updateHeaderHeight);
     resizeObserver.observe(header);
     updateHeaderHeight();
@@ -226,22 +196,18 @@ const links = [
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
     window.addEventListener('resize', requestUpdate);
-    window.addEventListener('hashchange', revealForNavigation);
-    header.addEventListener('focusin', revealForNavigation);
 
-    cleanUpSmartHeader = () => {
+    cleanUpHeaderState = () => {
       window.removeEventListener('scroll', requestUpdate);
       window.removeEventListener('resize', requestUpdate);
-      window.removeEventListener('hashchange', revealForNavigation);
-      header.removeEventListener('focusin', revealForNavigation);
       resizeObserver.disconnect();
       if (animationFrame !== 0) window.cancelAnimationFrame(animationFrame);
     };
   };
 
   document.addEventListener('astro:page-load', setupScrollBrand);
-  document.addEventListener('astro:page-load', setupSmartHeader);
-  setupSmartHeader();
+  document.addEventListener('astro:page-load', setupHeaderState);
+  setupHeaderState();
 
   document.addEventListener('keydown', (event) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;

@@ -337,25 +337,15 @@
     padding-inline-end: max(1rem, env(safe-area-inset-right));
   }
 
+  /* Sticky and always in view, on phones as on desktop: it never hides or moves with scrolling. */
   .site-header {
     padding-block-start: env(safe-area-inset-top);
-    transition:
-      transform 0.2s ease-out,
-      border-color 0.3s ease;
+    transition: border-color 0.3s ease;
   }
 
   /* As on nirmalkatariya.com, the header rule appears once the page scrolls under it. */
   .site-header:not([data-scrolled]) {
     border-bottom-color: transparent;
-  }
-
-  .site-header[data-scroll-state="hidden"] {
-    transform: translateY(calc(-100% - env(safe-area-inset-top)));
-  }
-
-  /* Set for a frame as the router starts a navigation, so a part-way reveal finishes at once. */
-  .site-header[data-settling] {
-    transition: none;
   }
 
   /* Typography roles shared with nirmalkatariya.com. */
@@ -428,16 +418,52 @@
     @apply hidden size-[15px] shrink-0;
   }
 
-  /* Search is icon-only on phones: an 18px glyph, like the theme toggle's, in a 44px target. */
-  .site-nav-search-icon {
-    @apply block size-[18px] sm:hidden;
+  @media (min-width: 48rem) {
+    .site-nav-icon {
+      @apply block;
+    }
   }
 
-  @media (min-width: 48rem) {
-    .site-nav-icon,
-    .site-nav-search-icon {
-      @apply block size-[15px];
+  /* Search is a utility, not a section, so it never carries the underline. Phones show its 18px glyph
+     alone, centred in a 44px target exactly as the theme toggle centres its moon; from the first desktop
+     width it reads as the 15px icon and "Search". */
+  .site-nav-search {
+    @apply isolate;
+  }
+
+  .site-nav-search-icon {
+    @apply block size-[18px] shrink-0 sm:size-[15px];
+  }
+
+  .site-nav-search-label {
+    @apply max-sm:sr-only;
+  }
+
+  /* Current page: a restrained mauve tint inside a hairline mauve box, so the state does not rest on
+     colour alone. It sits inside the target (32px square on phones, 28px tall on desktop), below the
+     content, and leaves room for the 3px focus ring outside the target. */
+  .site-nav-search::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 6px;
+    border: 1px solid transparent;
+    pointer-events: none;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  /* The label's trailing letter-spacing already adds 0.14em on the right, so both sides sit 8px out. */
+  @media (min-width: 40rem) {
+    .site-nav-search::before {
+      inset: 8px calc(-8px + 0.14em) 8px -8px;
     }
+  }
+
+  .site-nav-search[aria-current="page"]::before {
+    background: color-mix(in oklab, var(--primary) 8%, transparent);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
   }
 
   /* External links end in Lucide's ArrowUpRight at 14px, which nudges toward its destination on hover. */
@@ -472,16 +498,6 @@
     .site-nav-link:not([aria-current="page"]):hover {
       color: var(--foreground);
     }
-  }
-
-  /* Same key-cap as the portfolio's "Ctrl K": a hairline box in small mono. */
-  .kbd {
-    @apply items-center justify-center font-mono font-normal tracking-normal text-muted-foreground normal-case;
-    min-width: 1.5rem;
-    height: 1.25rem;
-    padding-inline: 0.3125rem;
-    border: 1px solid var(--border);
-    font-size: 0.625rem;
   }
 
   .site-nav-home {
@@ -941,22 +957,15 @@ html.theme-switching::view-transition-new(root) {
   background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-pink), var(--ctp-peach));
 }
 
-/* The ⌘K search shortcut needs a hardware keyboard; hide its hint on touch-first devices. */
-@media not ((hover: hover) and (pointer: fine)) {
-  .keyboard-hint {
-    display: none !important;
-  }
-}
-
 /* Touch tablets get the desktop layout, so controls that are compact for a mouse keep 44px targets
-   there too, as on nirmalkatariya.com. Same touch-first test as the shortcut hint above. */
+   there too, as on nirmalkatariya.com. */
 @media not ((hover: hover) and (pointer: fine)) {
   .theme-toggle {
     width: 2.75rem;
     height: 2.75rem;
   }
 
-  /* Short labels such as "Blog" are narrower than 44px; the underline still spans the label alone. */
+  /* Short labels such as "Blog" are narrower than 44px; the underline still spans only the icon and label. */
   .site-nav-link {
     min-width: 2.75rem;
   }
@@ -972,10 +981,6 @@ html.theme-switching::view-transition-new(root) {
   .content-shell {
     padding-inline-start: max(1.5rem, env(safe-area-inset-left));
     padding-inline-end: max(1.5rem, env(safe-area-inset-right));
-  }
-
-  .site-header[data-scroll-state="hidden"] {
-    transform: none;
   }
 }
 
