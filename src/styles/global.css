@@ -353,6 +353,11 @@
     transform: translateY(calc(-100% - env(safe-area-inset-top)));
   }
 
+  /* Set for a frame as the router starts a navigation, so a part-way reveal finishes at once. */
+  .site-header[data-settling] {
+    transition: none;
+  }
+
   /* Typography roles shared with nirmalkatariya.com. */
   .label {
     font-size: 0.75rem;
@@ -409,17 +414,12 @@
     transition: color 0.2s ease;
   }
 
-  /* The label spans the link's full height, so the underline it carries sits at the same height under
-     every link and covers the words alone: not the leading icon, nor the ⌘K hint. */
+  /* The label holds the visible icon and words and spans the link's full height, so the underline it
+     carries sits at the same height under every link and runs from the icon's left edge, across the
+     6px gap, to the end of the words. It leaves out the ⌘K hint and the target's padding; where icons
+     are hidden it spans the words alone, and under phones' bare search glyph, the glyph alone. */
   .site-nav-label {
-    @apply relative inline-flex items-center self-stretch;
-  }
-
-  /* Search is a bare icon on phones, so there its label (and underline) sits under the 18px glyph. */
-  @media (width < 40rem) {
-    .site-nav-search .site-nav-label {
-      @apply absolute inset-y-0 left-1/2 w-[18px] -translate-x-1/2;
-    }
+    @apply relative inline-flex items-center gap-1.5 self-stretch;
   }
 
   /* Leading nav icons: 15px Lucide outlines in the link's colour, 6px from the label. Phones have no
@@ -453,8 +453,8 @@
 
   /* As on nirmalkatariya.com, the underline is reserved for the current page: a 2px mauve line under
      mauve text. Hover only changes the text colour, so the two never read alike. The line is a sized
-     box rather than a scaled one, so it stays crisp at fractional zoom, and its view-transition name
-     lets it slide from one link to the next as the router changes page. */
+     box rather than a scaled one, so it stays crisp at fractional zoom. It slides from one link to the
+     next inside the header (src/lib/nav-underline.ts) and has no view-transition snapshot of its own. */
   .site-nav-underline {
     position: absolute;
     inset-inline: 0;
@@ -462,7 +462,6 @@
     height: 2px;
     pointer-events: none;
     background: var(--primary);
-    view-transition-name: site-nav-underline;
   }
 
   .site-nav-link[aria-current="page"] {
@@ -935,12 +934,6 @@ html.theme-switching::view-transition-old(root),
 html.theme-switching::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
-}
-
-/* The current-page underline slides to the next link with the portfolio's navigation timing. */
-::view-transition-group(site-nav-underline) {
-  animation-duration: var(--motion-nav);
-  animation-timing-function: var(--ease-out-expo);
 }
 
 /* The article reading line wears the portfolio's progress gradient. */

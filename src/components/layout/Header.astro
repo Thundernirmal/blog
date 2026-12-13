@@ -49,16 +49,19 @@ const links = [
       </a>
       {links.map(({ href, label, icon: Icon, active }) => (
         <a href={href} aria-current={active ? 'page' : undefined} class="site-nav-link" data-astro-prefetch="hover">
-          <Icon className="site-nav-icon" size={15} strokeWidth={2} aria-hidden="true" />
-          <span class="site-nav-label">{label}{active && <span class="site-nav-underline" aria-hidden="true"></span>}</span>
+          <span class="site-nav-label">
+            <Icon className="site-nav-icon" size={15} strokeWidth={2} aria-hidden="true" />
+            {label}
+            {active && <span class="site-nav-underline" aria-hidden="true" data-nav-underline></span>}
+          </span>
         </a>
       ))}
       {/* Icon-only on phones (an 18px glyph in a 44px target), labelled from the first desktop width. */}
       <a href="/search/" aria-current={isSearch ? 'page' : undefined} class="site-nav-link site-nav-search" data-search-link data-astro-prefetch="hover">
-        <SearchIcon className="site-nav-icon site-nav-search-icon" size={15} strokeWidth={2} aria-hidden="true" />
         <span class="site-nav-label">
+          <SearchIcon className="site-nav-icon site-nav-search-icon" size={15} strokeWidth={2} aria-hidden="true" />
           <span class="sr-only sm:not-sr-only">Search</span>
-          {isSearch && <span class="site-nav-underline" aria-hidden="true"></span>}
+          {isSearch && <span class="site-nav-underline" aria-hidden="true" data-nav-underline></span>}
         </span>
         <span class="sr-only"> articles</span>
         {/* "Ctrl K" until the script below finds an Apple keyboard, as on the portfolio. */}
@@ -89,10 +92,27 @@ const links = [
 <script>
   import { navigate } from 'astro:transitions/client';
   import { initMotion } from '@/lib/motion';
+  import { initNavUnderline } from '@/lib/nav-underline';
   import { initTheme } from '@/lib/theme';
 
   initTheme();
   initMotion();
+  initNavUnderline();
+
+  // While the router is changing page, the outgoing page's search field may still be in the DOM, and
+  // the phone header holds still so the outgoing snapshot is taken with it fully in view.
+  let navigating = false;
+  document.addEventListener('astro:before-preparation', () => {
+    navigating = true;
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
+    if (!header || (header.dataset.scrollState === 'visible' && header.getAnimations().length === 0)) return;
+    // Finish any reveal at once, rather than letting the snapshot catch the header part-way in.
+    header.toggleAttribute('data-settling', true);
+    header.dataset.scrollState = 'visible';
+    header.getBoundingClientRect();
+    requestAnimationFrame(() => requestAnimationFrame(() => header.removeAttribute('data-settling')));
+  });
+  document.addEventListener('astro:page-load', () => (navigating = false));
 
   const isApple = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const syncShortcutHints = () => {
@@ -173,7 +193,7 @@ const links = [
       }
       directionDistance += Math.abs(delta);
 
-      if (!mobileQuery.matches || currentY <= 80 || header.matches(':focus-within')) {
+      if (navigating || !mobileQuery.matches || currentY <= 80 || header.matches(':focus-within')) {
         setVisible(true);
       } else if (direction === 'down' && directionDistance >= 24) {
         setVisible(false);
@@ -222,11 +242,6 @@ const links = [
   document.addEventListener('astro:page-load', setupScrollBrand);
   document.addEventListener('astro:page-load', setupSmartHeader);
   setupSmartHeader();
-
-  // While the router is changing page, the outgoing page's search field may still be in the DOM.
-  let navigating = false;
-  document.addEventListener('astro:before-preparation', () => (navigating = true));
-  document.addEventListener('astro:page-load', () => (navigating = false));
 
   document.addEventListener('keydown', (event) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;

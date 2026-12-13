@@ -150,7 +150,8 @@ test('only the current page carries the mauve nav underline, and hover changes c
   });
   expect(styles.line).toBe(styles.text);
   expect(styles.height).toBe('2px');
-  expect(styles.name).toBe('site-nav-underline');
+  // It slides inside the header rather than as a separate view-transition snapshot.
+  expect(styles.name).toBe('none');
 
   if ((page.viewportSize()?.width ?? 0) >= 640) {
     const about = header.getByRole('link', { name: 'About', exact: true });

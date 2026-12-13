@@ -26,6 +26,18 @@ async function visibleHeaderControls(page: Page) {
   );
 }
 
+// The rendered box of a nav label's words alone, without its icon.
+async function wordsBox(label: Locator) {
+  return label.evaluate((node) => {
+    const text = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim())
+      ?? [...node.querySelectorAll('span:not([data-nav-underline])')].find((child) => child.textContent?.trim())?.firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(text!);
+    const { x, width } = range.getBoundingClientRect();
+    return { x, width, right: x + width };
+  });
+}
+
 async function box(locator: Locator) {
   const result = await locator.boundingBox();
   expect(result).not.toBeNull();
@@ -118,10 +130,9 @@ test('desktop nav links lead with 15px Lucide outlines, 6px from 12px uppercase 
     await expect(svg).toHaveAttribute('stroke', 'currentColor');
     await expect(svg).toHaveAttribute('stroke-width', '2');
     await expect(svg).toHaveAttribute('fill', 'none');
-    const label = link.locator('.site-nav-label');
-    const [iconBox, labelBox] = [await box(svg), await box(label)];
+    const [iconBox, words] = [await box(svg), await wordsBox(link.locator('.site-nav-label'))];
     expect(iconBox, name).toMatchObject({ width: 15, height: 15 });
-    expect(Math.round(labelBox.x - (iconBox.x + iconBox.width)), `${name} icon gap`).toBe(6);
+    expect(Math.round(words.x - (iconBox.x + iconBox.width)), `${name} icon gap`).toBe(6);
     const styles = await link.evaluate((node) => ({
       link: getComputedStyle(node).color,
       icon: getComputedStyle(node.querySelector('svg')!).color,
@@ -131,12 +142,11 @@ test('desktop nav links lead with 15px Lucide outlines, 6px from 12px uppercase 
     expect(styles).toEqual({ link: styles.icon, icon: styles.link, size: '12px', transform: 'uppercase' });
   }
 
-  // The current page's underline spans the label alone, not its icon.
+  // The current page's underline runs from the icon, across the gap, to the end of the label.
   const current = header.getByRole('link', { name: 'Tags', exact: true });
-  const [underline, label, icon] = [await box(current.locator('.site-nav-underline')), await box(current.locator('.site-nav-label')), await box(current.locator('svg'))];
-  expect(underline.x).toBeCloseTo(label.x, 0);
-  expect(underline.width).toBeCloseTo(label.width, 0);
-  expect(underline.x).toBeGreaterThan(icon.x + icon.width);
+  const [underline, icon, words] = [await box(current.locator('.site-nav-underline')), await box(current.locator('svg')), await wordsBox(current.locator('.site-nav-label'))];
+  expect(underline.x).toBeCloseTo(icon.x, 0);
+  expect(underline.x + underline.width).toBeCloseTo(words.right, 0);
 
   // GitHub carries only the trailing external arrow, at 14px, as on zsh-web.
   const github = header.getByRole('link', { name: 'GitHub (opens in a new tab)' });
@@ -185,10 +195,12 @@ test('touch tablets keep 44px targets in the header, footer and breadcrumb', asy
       expect(control.width, `${control.name} width at ${width}px`).toBeGreaterThanOrEqual(44);
       expect(control.height, `${control.name} height at ${width}px`).toBeGreaterThanOrEqual(44);
     }
-    // The current page's underline still spans its label, not the widened target.
+    // The current page's underline still spans the visible icon and label, not the widened target.
     const blog = page.locator('[data-site-header]').getByRole('link', { name: 'Blog', exact: true });
-    const [underline, label] = [await box(blog.locator('.site-nav-underline')), await box(blog.locator('.site-nav-label'))];
+    const [underline, label, target] = [await box(blog.locator('.site-nav-underline')), await box(blog.locator('.site-nav-label')), await box(blog)];
+    expect(underline.x).toBeCloseTo(label.x, 0);
     expect(underline.width).toBeCloseTo(label.width, 0);
+    expect(underline.width).toBeLessThanOrEqual(target.width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     const toggle = page.locator('[data-theme-toggle]');
@@ -280,4 +292,229 @@ test('keyboard focus walks the header in order with the shared mauve ring', asyn
   await page.keyboard.press('Tab');
   await expect(page.locator('[data-theme-toggle]')).toBeFocused();
   expect(await page.locator('[data-theme-toggle]').evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none');
+});
+
+for (const [width, iconsShown] of [[1280, true], [700, false]] as const) {
+  test(`the current-page underline spans the visible icon, gap and label at ${width}px, not the hint or padding`, async ({ page }) => {
+    test.skip(isMobileProject());
+    await page.setViewportSize({ width, height: 800 });
+    for (const [route, name] of [['/blog/', 'Blog'], ['/tags/', 'Tags'], ['/about/', 'About'], ['/search/', 'Search articles']] as const) {
+      await page.goto(route);
+      const link = page.locator('[data-site-header]').getByRole('link', { name, exact: true });
+      const line = link.locator('[data-nav-underline]');
+      const [underline, words, target] = [await box(line), await wordsBox(link.locator('.site-nav-label')), await box(link)];
+      const icon = link.locator('svg.site-nav-icon');
+      if (iconsShown) {
+        const iconBox = await box(icon);
+        expect(underline.x, `${route} starts at the icon`).toBeCloseTo(iconBox.x, 0);
+        expect(Math.round(words.x - (iconBox.x + iconBox.width)), `${route} 6px gap`).toBe(6);
+      } else {
+        await expect(icon).toBeHidden();
+        expect(underline.x, `${route} starts at the words`).toBeCloseTo(words.x, 0);
+      }
+      expect(underline.x + underline.width, `${route} ends with the words`).toBeCloseTo(words.right, 0);
+      expect(underline.height).toBe(2);
+      expect(underline.x).toBeGreaterThanOrEqual(target.x);
+      expect(underline.x + underline.width).toBeLessThanOrEqual(target.x + target.width);
+      if (route === '/search/') {
+        const hint = await box(link.locator('[data-mod-key]'));
+        expect(underline.x + underline.width, 'the ⌘K hint is left out').toBeLessThan(hint.x - 6);
+      }
+    }
+  });
+}
+
+interface Frame {
+  path: string;
+  headerTop: number;
+  headerBottom: number;
+  lines: Array<{ left: number; width: number; top: number; bottom: number; offset: number }>;
+  pseudo: string[];
+  transitionName: string;
+}
+
+// Records every painted frame's header and underline geometry, across client-side navigations.
+async function startFrames(page: Page) {
+  await page.evaluate(() => {
+    const store = window as unknown as { __frames: unknown[]; __sampling: boolean };
+    store.__frames = [];
+    store.__sampling = true;
+    const tick = () => {
+      if (!store.__sampling) return;
+      const header = document.querySelector<HTMLElement>('[data-site-header]');
+      const nav = header?.querySelector('nav');
+      if (header && nav) {
+        const headerBox = header.getBoundingClientRect();
+        const navBox = nav.getBoundingClientRect();
+        const lines = [...header.querySelectorAll<HTMLElement>('[data-nav-underline]')];
+        store.__frames.push({
+          path: location.pathname,
+          headerTop: headerBox.top,
+          headerBottom: headerBox.bottom,
+          lines: lines.map((line) => {
+            const lineBox = line.getBoundingClientRect();
+            return { left: lineBox.left - navBox.left, width: lineBox.width, top: lineBox.top, bottom: lineBox.bottom, offset: lineBox.top - headerBox.top };
+          }),
+          pseudo: [...new Set(document.getAnimations().map((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement).filter(Boolean))] as string[],
+          transitionName: lines[0] ? getComputedStyle(lines[0]).viewTransitionName : 'none',
+        });
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+async function stopFrames(page: Page): Promise<Frame[]> {
+  return page.evaluate(() => {
+    const store = window as unknown as { __frames: Frame[]; __sampling: boolean };
+    store.__sampling = false;
+    return store.__frames;
+  });
+}
+
+async function settledUnderline(page: Page, name: string) {
+  const link = page.locator('[data-site-header]').getByRole('link', { name, exact: true });
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => link.locator('[data-nav-underline]').evaluate((line) => line.getAnimations().length)).toBe(0);
+  return page.locator('[data-site-header]').evaluate((header, linkName) => {
+    const nav = header.querySelector('nav')!.getBoundingClientRect();
+    const link = [...header.querySelectorAll('a')].find((node) => (node.getAttribute('aria-label') ?? node.textContent?.replace(/Ctrl K|⌘K/, '').replace(/\s+/g, ' ').trim()) === linkName)!;
+    const label = link.querySelector('.site-nav-label')!.getBoundingClientRect();
+    return { left: label.left - nav.left, width: label.width };
+  }, name);
+}
+
+// Every frame keeps the line inside the header at one fixed height, with no snapshot of its own.
+function expectLineFollowsHeader(frames: Frame[], context: string) {
+  expect(frames.length, context).toBeGreaterThan(10);
+  const offsets = new Set<number>();
+  for (const frame of frames) {
+    expect(frame.lines.length, `${context}: one line at most`).toBeLessThanOrEqual(1);
+    expect(frame.transitionName, context).toBe('none');
+    expect(frame.pseudo.filter((name) => /underline|site-header/.test(name)), `${context}: no separate snapshot morph`).toEqual([]);
+    for (const line of frame.lines) {
+      offsets.add(Math.round(line.offset));
+      expect(line.top, `${context}: line inside the header`).toBeGreaterThanOrEqual(frame.headerTop - 0.5);
+      expect(line.bottom, `${context}: line inside the header`).toBeLessThanOrEqual(frame.headerBottom + 0.5);
+    }
+  }
+  expect([...offsets], `${context}: no vertical movement within the header`).toHaveLength(1);
+}
+
+test('the underline slides horizontally between links within the header', async ({ page }) => {
+  test.skip(isMobileProject());
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/blog/');
+  const from = await settledUnderline(page, 'Blog');
+  await startFrames(page);
+  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
+  const to = await settledUnderline(page, 'About');
+  const frames = await stopFrames(page);
+  expectLineFollowsHeader(frames, 'desktop slide');
+
+  const onNewPage = frames.filter((frame) => frame.path === '/about/' && frame.lines.length === 1);
+  expect(onNewPage.length).toBeGreaterThan(0);
+  // No blank frame: the line is drawn in every frame of the new page.
+  expect(frames.filter((frame) => frame.path === '/about/' && frame.lines.length === 0)).toEqual([]);
+  const lefts = onNewPage.map((frame) => frame.lines[0]!.left);
+  // It travels from the old link, through intermediate positions, and never overshoots either end.
+  expect(lefts.some((left) => left > from.left + 4 && left < to.left - 4), 'intermediate frames').toBe(true);
+  for (const left of lefts) {
+    expect(left).toBeGreaterThanOrEqual(from.left - 0.5);
+    expect(left).toBeLessThanOrEqual(to.left + 0.5);
+  }
+  for (let index = 1; index < lefts.length; index++) expect(lefts[index]).toBeGreaterThanOrEqual(lefts[index - 1]! - 0.5);
+  expect(onNewPage.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(to.left, 0), width: expect.closeTo(to.width, 0) });
+});
+
+test('a phone tap during the header reveal keeps the underline inside the header', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  const header = page.locator('[data-site-header]');
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  if ((page.viewportSize()?.width ?? 0) < 640) await expect(header).toHaveAttribute('data-scroll-state', 'hidden');
+  // Scroll back up just enough to start the reveal, and tap before it finishes.
+  await page.evaluate(() => window.scrollBy(0, -60));
+  await expect(header).toHaveAttribute('data-scroll-state', 'visible');
+  await startFrames(page);
+  await header.getByRole('link', { name: 'Tags', exact: true }).click();
+  const to = await settledUnderline(page, 'Tags');
+  const frames = await stopFrames(page);
+  expectLineFollowsHeader(frames, 'phone mid-reveal tap');
+  expect(frames.filter((frame) => frame.path === '/tags/' && frame.lines.length === 0)).toEqual([]);
+  const last = frames.at(-1)!;
+  expect(last.headerTop).toBeCloseTo(0, 0);
+  expect(last.lines[0]).toMatchObject({ left: expect.closeTo(to.left, 0), width: expect.closeTo(to.width, 0) });
+});
+
+test('Back from a deep scroll and quick successive taps leave the underline settled in the header', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/tags/');
+  await page.locator('[data-site-header]').getByRole('link', { name: 'Blog', exact: true }).click();
+  await expect(page).toHaveURL(/\/blog\/$/);
+  await page.getByRole('link', { name: /^Read article/ }).first().click();
+  await expect(page.locator('article h1')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+  await startFrames(page);
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tags\/$/);
+  const tags = await settledUnderline(page, 'Tags');
+  let frames = await stopFrames(page);
+  expectLineFollowsHeader(frames, 'Back from a deep scroll');
+  expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(tags.left, 0), width: expect.closeTo(tags.width, 0) });
+
+  // Rapid route changes: a second tap lands mid-slide, and the line still ends under the last link.
+  await startFrames(page);
+  const header = page.locator('[data-site-header]');
+  await header.getByRole('link', { name: 'About', exact: true }).click();
+  await header.getByRole('link', { name: 'Blog', exact: true }).click();
+  await expect(page).toHaveURL(/\/blog\/$/);
+  const blog = await settledUnderline(page, 'Blog');
+  frames = await stopFrames(page);
+  expectLineFollowsHeader(frames, 'rapid route changes');
+  expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(blog.left, 0), width: expect.closeTo(blog.width, 0) });
+
+  // Scrolling back to the top keeps it in place.
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(header).toHaveAttribute('data-scroll-state', 'visible');
+  expect(await settledUnderline(page, 'Blog')).toEqual(blog);
+});
+
+test('with reduced motion the underline changes in place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/');
+  await startFrames(page);
+  await page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true }).click();
+  const to = await settledUnderline(page, 'Tags');
+  const frames = await stopFrames(page);
+  for (const frame of frames.filter((item) => item.path === '/tags/')) {
+    expect(frame.lines[0]).toMatchObject({ left: expect.closeTo(to.left, 0), width: expect.closeTo(to.width, 0) });
+  }
+});
+
+test('the footer keeps its credit together and Source, Medium and RSS on one row at phone widths', async ({ page }) => {
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const route of ['/search/', '/blog/']) {
+      await page.goto(route);
+      const footer = page.getByRole('contentinfo');
+      const centre = async (name: string) => {
+        const linkBox = await box(footer.getByRole('link', { name, exact: true }));
+        expect(linkBox.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(44);
+        return Math.round(linkBox.y + linkBox.height / 2);
+      };
+      const [source, medium, rss] = [await centre('Source'), await centre('Medium'), await centre('RSS')];
+      expect(new Set([source, medium, rss]).size, `${route} at ${width}px: Source, Medium and RSS share a row`).toBe(1);
+      const credit = await footer.locator('p').first().locator('> span').first().evaluate((node) => {
+        const tops = [...node.getClientRects()].map((rect) => Math.round(rect.top));
+        return new Set(tops).size;
+      });
+      expect(credit, `${route} at ${width}px: the credit stays on one line`).toBe(1);
+      await centre('Nirmal Katariya');
+    }
+  }
 });

@@ -11,12 +11,16 @@ const showBackToTop = !Astro.url.pathname.startsWith('/404');
 <footer class="w-full" transition:name="site-footer" transition:animate="none">
   <Separator />
   <div class="content-shell grid gap-2 py-6 text-sm leading-6 text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
-    {/* Phones wrap this row, so the dots give way to spacing there and no line starts with a stray "·". */}
-    <p class="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-2">
+    {/* Two groups that wrap as wholes: the credit, then Source, Medium and RSS together, so no link is
+        left alone on a row. Phones drop the dots for spacing, so no line starts with a stray "·";
+        enlarged text can still wrap inside a group. */}
+    <p class="flex flex-wrap items-center gap-x-4 sm:gap-x-2">
       <span class="inline-flex items-center gap-x-2">© {year} <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
-      <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl}>Source</a></span>
-      <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl}>Medium</a></span>
-      <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href="/rss.xml">RSS</a></span>
+      <span class="inline-flex flex-wrap items-center gap-x-4 sm:gap-x-2">
+        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl}>Source</a>
+        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl}>Medium</a>
+        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href="/rss.xml">RSS</a>
+      </span>
     </p>
     {/* Like nirmalkatariya.com's footer, name the Catppuccin flavour in view. */}
     <p>Built with Astro, in Catppuccin <span class="footer-theme-name"></span></p>
