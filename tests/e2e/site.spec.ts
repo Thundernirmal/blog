@@ -150,7 +150,8 @@ test('only the current page carries the mauve nav underline, and hover changes c
   });
   expect(styles.line).toBe(styles.text);
   expect(styles.height).toBe('2px');
-  expect(styles.name).toBe('site-nav-underline');
+  // It slides inside the header rather than as a separate view-transition snapshot.
+  expect(styles.name).toBe('none');
 
   if ((page.viewportSize()?.width ?? 0) >= 640) {
     const about = header.getByRole('link', { name: 'About', exact: true });
@@ -203,11 +204,12 @@ test('the about page reflects the current profile and portfolio variants', async
   // Ruled cells with label links, not raised cards with filled buttons.
   await expect(page.locator('.home-band > .home-cell')).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveClass(/home-cta/);
-  // Off-site links say so: a trailing ↗ and a new-tab note for screen readers.
+  // Off-site links say so: a trailing Lucide ArrowUpRight and a new-tab note for screen readers.
   for (const name of ['Personal Site', 'Retro Site', 'GitHub', 'Medium']) {
     const link = page.locator('main').getByRole('link', { name: `${name} (opens in a new tab)` });
     await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toContainText('↗');
+    await expect(link.locator('svg.lucide-arrow-up-right')).toHaveCount(1);
+    await expect(link).not.toContainText('↗');
   }
   await expect(page.getByRole('link', { name: 'Retro Site' })).toHaveAttribute('href', 'https://retro.nirmalkatariya.com');
 });
@@ -289,22 +291,19 @@ test('content is visible on load and only blocks scrolling in from below get the
   expect(await page.locator('[data-enter]').count()).toBe(0);
 });
 
-test('the mobile header keeps a stable height and follows scroll direction', async ({ page }) => {
+test('the mobile header stays in view with a stable height at every scroll position', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 640);
 
   await page.goto('/');
   const header = page.locator('[data-site-header]');
-  const initialHeight = await header.evaluate((element) => element.getBoundingClientRect().height);
+  const initial = await header.evaluate((element) => element.getBoundingClientRect().toJSON());
 
-  await page.evaluate(() => window.scrollTo(0, 300));
-  await expect(header).toHaveAttribute('data-scroll-state', 'hidden');
-  await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().height)).toBe(initialHeight);
-
-  await page.evaluate(() => window.scrollBy(0, -80));
-  await expect(header).toHaveAttribute('data-scroll-state', 'visible');
-
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(header).toHaveAttribute('data-scroll-state', 'visible');
+  for (const y of [300, 220, 1200, 0]) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
+    expect(await header.evaluate((element) => element.getBoundingClientRect().height)).toBe(initial.height);
+  }
+  await expect(header).not.toHaveAttribute('data-scroll-state');
 });
 
 test('mobile article anchors remain visible below the header', async ({ page }) => {
@@ -344,11 +343,15 @@ test('internal links use Astro client-side routing', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Blog', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect.poll(() => page.evaluate(() => (window as Window & { clientRouterMarker?: boolean }).clientRouterMarker)).toBe(true);
 
-  // Clicks are ignored while the previous navigation's view transition is still running; retry until one lands.
+  // Clicks are ignored while the previous navigation's view transition is still running (in WebKit its
+  // overlay takes them), so wait for Astro to mark it finished, then retry until one lands. A retry
+  // clicks only while no navigation is under way, so a slow one is never restarted.
+  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, { timeout: 15_000 });
   await expect(async () => {
-    await page.getByRole('link', { name: 'Read article' }).first().click();
-    await expect(page).toHaveURL(/\/blog\/[^/]+\/$/, { timeout: 1_000 });
-  }).toPass();
+    const navigating = await page.evaluate(() => document.documentElement.hasAttribute('data-astro-transition'));
+    if (!navigating) await page.getByRole('link', { name: 'Read article' }).first().click({ timeout: 2_000 });
+    await expect(page).toHaveURL(/\/blog\/[^/]+\/$/, { timeout: 3_000 });
+  }).toPass({ timeout: 25_000 });
   await expect(page.locator('article h1')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as Window & { clientRouterMarker?: boolean }).clientRouterMarker)).toBe(true);
 });
@@ -389,15 +392,16 @@ test('the search shortcut on the search page keeps the query and refocuses the f
   expect(await field.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 3]);
 });
 
-test('the shortcut hint names the platform key, as on the portfolio', async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 0) < 640);
+test('the search link names the platform shortcut, as on the portfolio, and keeps it across navigation', async ({ page }) => {
   await page.goto('/blog/');
   const isApple = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
-  await expect(page.locator('[data-site-header] [data-mod-key]')).toHaveText(isApple ? '⌘K' : 'Ctrl K');
-  // The hint survives client-side navigation, where the header is swapped in.
+  const search = page.locator('[data-site-header] [data-search-link]');
+  await expect(search).toHaveAttribute('aria-keyshortcuts', isApple ? 'Meta+K' : 'Control+K');
+  await expect(search).toHaveAttribute('title', `Search articles (${isApple ? '⌘K' : 'Ctrl+K'})`);
+  // It survives client-side navigation, where the header is swapped in.
   await page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true }).click();
   await expect(page).toHaveURL(/\/tags\/$/);
-  await expect(page.locator('[data-site-header] [data-mod-key]')).toHaveText(isApple ? '⌘K' : 'Ctrl K');
+  await expect(page.locator('[data-site-header] [data-search-link]')).toHaveAttribute('title', `Search articles (${isApple ? '⌘K' : 'Ctrl+K'})`);
 });
 
 test('back to top returns to the top without leaving a fragment in the address', async ({ page }) => {
@@ -613,20 +617,18 @@ test('the home page lists the latest writing as a numbered, ruled band', async (
   await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ })).toHaveAttribute('href', '/blog/');
 });
 
-test('the search shortcut hint shows only with a fine pointer and hover', async ({ browser }) => {
-  for (const [hasTouch, visible] of [[false, true], [true, false]] as const) {
-    const context = await browser.newContext({ viewport: { width: 1024, height: 800 }, hasTouch, isMobile: hasTouch });
+test('the nav shows no shortcut key-cap with a mouse or touch', async ({ browser }) => {
+  for (const hasTouch of [false, true]) {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 800 }, hasTouch });
     const page = await context.newPage();
     await page.goto('/blog/');
-    const hint = page.locator('[data-site-header] .keyboard-hint');
-    await expect(hint).toHaveCount(1);
-    if (visible) await expect(hint).toBeVisible();
-    else await expect(hint).toBeHidden();
+    await expect(page.locator('[data-site-header] kbd, [data-site-header] [data-mod-key]')).toHaveCount(0);
+    await expect(page.locator('[data-site-header] [data-search-link]')).not.toContainText(/Ctrl|⌘/);
     await context.close();
   }
 });
 
-test('the header brand is the portfolio-style "~/notes" path, and "~/" alone links home on phones', async ({ page }) => {
+test('the header brand is the portfolio-style "~/notes" path, and a mauve chevron links home on phones', async ({ page }) => {
   await page.goto('/tags/');
   const header = page.locator('[data-site-header]');
   if ((page.viewportSize()?.width ?? 0) >= 640) {
@@ -638,7 +640,7 @@ test('the header brand is the portfolio-style "~/notes" path, and "~/" alone lin
   } else {
     const home = header.getByRole('link', { name: 'Home', exact: true });
     await expect(home).toBeVisible();
-    await expect(home).toHaveText('~/');
+    await expect(home.locator('svg.lucide-chevron-right')).toHaveCount(1);
   }
 });
 
@@ -732,7 +734,7 @@ test('older and newer articles sit in a ruled two-cell band', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const band = page.getByRole('navigation', { name: 'Article navigation' });
-  const older = band.getByRole('link', { name: /^← Older|^Older/ });
+  const older = band.getByRole('link', { name: /^Older/ });
   const newer = band.getByRole('link', { name: /^Newer/ });
   await expect(older).toBeVisible();
   await expect(newer).toBeVisible();
@@ -763,12 +765,12 @@ test('label links lead with an icon for their purpose, not a generic arrow', asy
   await page.goto('/');
   const rss = page.getByRole('link', { name: 'RSS Feed', exact: true });
   await expect(rss.locator('svg.lucide-rss')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ }).locator('svg.lucide-library')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ }).locator('svg.lucide-notebook-pen')).toHaveCount(1);
   await expect(page.locator('.home-band').getByRole('link', { name: /^Read article/ }).first().locator('svg.lucide-book-open')).toHaveCount(1);
-  // No label link falls back to a bare "→".
+  // No label link falls back to a bare arrow glyph.
   for (const route of ['/', '/blog/', '/blog/windows-subsystem-for-linux-wsl/']) {
     await page.goto(route);
-    expect(await page.locator('main .home-cta').evaluateAll((links) => links.filter((link) => link.textContent?.includes('→')).length), route).toBe(0);
+    expect(await page.locator('main .home-cta').evaluateAll((links) => links.filter((link) => /[←→↗]/.test(link.textContent ?? '')).length), route).toBe(0);
   }
 });
 

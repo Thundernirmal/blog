@@ -219,7 +219,6 @@
   /* Motion tokens and easings shared with nirmalkatariya.com. */
   --motion-press: 100ms;
   --motion-hover: 220ms;
-  --motion-nav: 300ms;
   --motion-enter: 340ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -337,20 +336,15 @@
     padding-inline-end: max(1rem, env(safe-area-inset-right));
   }
 
+  /* Sticky and always in view, on phones as on desktop: it never hides or moves with scrolling. */
   .site-header {
     padding-block-start: env(safe-area-inset-top);
-    transition:
-      transform 0.2s ease-out,
-      border-color 0.3s ease;
+    transition: border-color 0.3s ease;
   }
 
   /* As on nirmalkatariya.com, the header rule appears once the page scrolls under it. */
   .site-header:not([data-scrolled]) {
     border-bottom-color: transparent;
-  }
-
-  .site-header[data-scroll-state="hidden"] {
-    transform: translateY(calc(-100% - env(safe-area-inset-top)));
   }
 
   /* Typography roles shared with nirmalkatariya.com. */
@@ -371,11 +365,12 @@
 
   /* The portfolio's brand is a mono path, "~/nirmal", with a mauve "~/"; this site's is "~/notes". */
   .site-brand {
-    @apply min-h-11 shrink-0 items-center font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
+    @apply min-h-[44px] shrink-0 items-center font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
   }
 
+  /* Phones' home link: the sister sites' mauve chevron, always in view in place of the wordmark. */
   .site-nav-home-mark {
-    @apply font-mono text-sm font-medium tracking-normal text-primary normal-case;
+    @apply size-[18px] shrink-0 text-primary;
   }
 
   /* On the home page the brand waits until the page title scrolls away, as the portfolio's does. */
@@ -396,26 +391,96 @@
   }
 
   .site-nav-links {
-    /* One row on phones; it wraps rather than scrolling sideways when text is enlarged. */
-    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 sm:ml-auto sm:w-auto sm:flex-nowrap sm:gap-6;
+    /* One row on phones, even at 320px with a classic scrollbar (about 273px of content): six 44px
+       targets sit edge to edge with the spare space shared between them. Targets, gaps and icons are
+       sized in px, so enlarged root text grows only the words: they wrap onto a second compact row
+       rather than scrolling sideways or squeezing, and every target stays 44px tall. */
+    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-0 sm:ml-auto sm:w-auto sm:gap-x-[24px];
   }
 
   /* Header links repeat on every route, so their treatment lives in one class. */
   .site-nav-link {
-    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
+    @apply relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-[6px] text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
     transition: color 0.2s ease;
   }
 
-  /* The label (and the search icon on phones) spans the link's full height, so the underline it
-     carries sits at the same height under every link and covers the words, not the ⌘ K hint. */
+  /* The label holds the visible icon and words and spans the link's full height, so the underline it
+     carries sits at the same height under every section link and runs from the icon's left edge,
+     across the 6px gap, to the end of the words, leaving out the target's padding. Where icons are
+     hidden it spans the words alone. Search is a utility and carries no underline (see below). */
   .site-nav-label {
-    @apply relative inline-flex items-center gap-1 self-stretch;
+    @apply relative inline-flex items-center gap-[6px] self-stretch;
+  }
+
+  /* Leading nav icons: 15px Lucide outlines in the link's colour, 6px from the label. Phones have no
+     room for them, and neither do the first desktop widths, so they wait until the row has space. */
+  .site-nav-icon {
+    @apply hidden size-[15px] shrink-0;
+  }
+
+  @media (min-width: 48rem) {
+    .site-nav-icon {
+      @apply block;
+    }
+  }
+
+  /* Search is a utility, not a section, so it never carries the underline. Phones show its 18px glyph
+     alone, centred in a 44px target exactly as the theme toggle centres its moon; from the first desktop
+     width it reads as the 15px icon and "Search". */
+  .site-nav-search {
+    @apply isolate;
+  }
+
+  .site-nav-search-icon {
+    @apply block size-[18px] shrink-0 sm:size-[15px];
+  }
+
+  .site-nav-search-label {
+    @apply max-sm:sr-only;
+  }
+
+  /* Current page: a restrained mauve tint inside a hairline mauve box, so the state does not rest on
+     colour alone. It sits inside the target (32px square on phones, 28px tall on desktop), below the
+     content, and leaves room for the 3px focus ring outside the target. */
+  .site-nav-search::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 6px;
+    border: 1px solid transparent;
+    pointer-events: none;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  /* The label's trailing letter-spacing already adds 0.14em on the right, so both sides sit 8px out. */
+  @media (min-width: 40rem) {
+    .site-nav-search::before {
+      inset: 8px calc(-8px + 0.14em) 8px -8px;
+    }
+  }
+
+  .site-nav-search[aria-current="page"]::before {
+    background: color-mix(in oklab, var(--primary) 8%, transparent);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
+  }
+
+  /* External links end in Lucide's ArrowUpRight at 14px, which nudges toward its destination on hover. */
+  .external-icon {
+    @apply size-3.5 shrink-0;
+    transition: translate var(--motion-hover) ease;
+  }
+
+  a:is(:hover, :focus-visible) > .external-icon,
+  a:is(:hover, :focus-visible) > span > .external-icon {
+    translate: 1px -1px;
   }
 
   /* As on nirmalkatariya.com, the underline is reserved for the current page: a 2px mauve line under
      mauve text. Hover only changes the text colour, so the two never read alike. The line is a sized
-     box rather than a scaled one, so it stays crisp at fractional zoom, and its view-transition name
-     lets it slide from one link to the next as the router changes page. */
+     box rather than a scaled one, so it stays crisp at fractional zoom. It slides from one link to the
+     next inside the header (src/lib/nav-underline.ts) and has no view-transition snapshot of its own. */
   .site-nav-underline {
     position: absolute;
     inset-inline: 0;
@@ -423,7 +488,6 @@
     height: 2px;
     pointer-events: none;
     background: var(--primary);
-    view-transition-name: site-nav-underline;
   }
 
   .site-nav-link[aria-current="page"] {
@@ -436,27 +500,15 @@
     }
   }
 
-  /* Same key-cap as the portfolio's "Ctrl K": a hairline box in small mono. */
-  .kbd {
-    @apply items-center justify-center font-mono font-normal tracking-normal text-muted-foreground normal-case;
-    min-width: 1.5rem;
-    height: 1.25rem;
-    padding-inline: 0.3125rem;
-    border: 1px solid var(--border);
-    font-size: 0.625rem;
-  }
-
   .site-nav-home {
     @apply justify-start;
   }
 
-  .site-nav-arrow {
-    @apply text-[0.875em] tracking-normal;
-  }
-
   /* Theme toggle, after nirmalkatariya.com: only shown once a script can act on it. */
   .theme-toggle {
-    @apply hidden size-11 items-center justify-center text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:-mr-2.5 sm:size-9;
+    /* 44px on phones (36px with a mouse), pulled into the gutter so its glyph lines up with the content
+       edge. Sized in px, so enlarged root text does not inflate it. */
+    @apply hidden size-[44px] items-center justify-center -mr-[10px] text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:size-[36px];
   }
 
   :root[data-theme] .theme-toggle {
@@ -511,7 +563,7 @@
 
   /* Older/Newer arrows show direction, so they are the one place a label keeps an arrow. */
   .post-nav-arrow {
-    @apply inline-block text-sm leading-none tracking-normal transition-transform duration-300 ease-out;
+    @apply inline-block size-3.5 shrink-0 transition-transform duration-300 ease-out;
   }
 
 
@@ -901,21 +953,28 @@ html.theme-switching::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
-/* The current-page underline slides to the next link with the portfolio's navigation timing. */
-::view-transition-group(site-nav-underline) {
-  animation-duration: var(--motion-nav);
-  animation-timing-function: var(--ease-out-expo);
-}
-
 /* The article reading line wears the portfolio's progress gradient. */
 .reading-progress {
   background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-pink), var(--ctp-peach));
 }
 
-/* The ⌘ K search shortcut needs a hardware keyboard; hide its hint on touch-first devices. */
+/* Touch tablets get the desktop layout, so controls that are compact for a mouse keep 44px targets
+   there too, as on nirmalkatariya.com. */
 @media not ((hover: hover) and (pointer: fine)) {
-  .keyboard-hint {
-    display: none !important;
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Short labels such as "Blog" are narrower than 44px; the underline still spans only the icon and label. */
+  .site-nav-link {
+    min-width: 44px;
+  }
+
+  .footer-link,
+  .footer-top-link,
+  .breadcrumb-link {
+    min-height: 2.75rem;
   }
 }
 
@@ -923,10 +982,6 @@ html.theme-switching::view-transition-new(root) {
   .content-shell {
     padding-inline-start: max(1.5rem, env(safe-area-inset-left));
     padding-inline-end: max(1.5rem, env(safe-area-inset-right));
-  }
-
-  .site-header[data-scroll-state="hidden"] {
-    transform: none;
   }
 }
 
