@@ -28,3 +28,21 @@ Playwright tests live in `tests/e2e/` and include axe accessibility checks. Use 
 ## Commit & Pull Request Guidelines
 
 Use short, imperative commit subjects consistent with history, for example `Add icons to tag buttons` or `Refactor SVG structure`. Keep commits focused. Pull requests should explain the user-visible or technical change, link the relevant issue when one exists, and report validation commands run. Include screenshots or recordings for visual changes and call out content, configuration, or deployment implications.
+
+## Shared UI across Blog, Shell and Portfolio
+
+Keep this section identical in `Thundernirmal/blog`, `Thundernirmal/zsh-web` and `Thundernirmal/Portfolio`. Before changing shared UI, compare the same interaction on the other two sites. If a convention changes, propose matching updates to all three guides and flag any pending work or intentional exception in the PR. Keep site-specific behavior below this section.
+
+- Reuse the existing components and theme tokens. Keep Catppuccin Latte and Mocha, Instrument Sans for UI text and JetBrains Mono for code and terminal accents. Preserve theme selection across reloads.
+- Match the existing Lucide icons, stroke weight and label spacing. Use SVG arrows, hide decorative icons from assistive technology and give icon-only controls accessible names.
+- Keep mobile navigation visible while scrolling, with 44px touch targets and clear space above anchored headings. On desktop, underline the whole active section link, including its icon. Keep the underline inside the header during navigation. Preserve compact layouts and each site's utility controls.
+- Preserve visible keyboard focus, shortcuts and reduced-motion behavior. Keep the shared “Back to top” action accessible.
+- Before committing a shared UI change, check the affected flow on phone and desktop in both themes. Scroll first, switch sections, use Back and check for clipping or a jumping underline. Run the relevant local tests, review the staged diff for unrelated edits and include screenshots of visible changes in the PR.
+
+## Blog UI Notes
+
+- Header, navigation and Search utility: `src/components/layout/Header.astro`; active underline: `src/lib/nav-underline.ts`; theme state: `src/lib/theme.ts` with the pre-paint script in `src/layouts/BaseLayout.astro`; “Back to top”: `src/components/layout/Footer.astro`; tokens and header styles: `src/styles/global.css`.
+- Search is a utility, not a section: it gets a mauve tint in a hairline box when current, never the nav underline, and no visible shortcut key-cap. Ctrl/Cmd+K opens `/search/` (or refocuses the field there), announced only through a platform-aware `aria-keyshortcuts` and title.
+- Search results come from Pagefind (`src/pages/search.astro`). After build changes, confirm the index still returns articles; run `npm run search:sync` during development.
+- Regressions to avoid: the underline jumping or leaving the header on Back/Forward or rapid taps, the phone header wrapping or moving at 320px, headings hidden under the sticky header and theme flashes on navigation.
+- UI coverage lives in `tests/e2e/site.spec.ts` and `tests/e2e/site-consistency.spec.ts`. Use `npm run check` and `npm run test:e2e` while iterating (the latter needs a fresh `npm run build`), and `npm test` before submitting.
