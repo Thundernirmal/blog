@@ -219,7 +219,6 @@
   /* Motion tokens and easings shared with nirmalkatariya.com. */
   --motion-press: 100ms;
   --motion-hover: 220ms;
-  --motion-nav: 300ms;
   --motion-enter: 340ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -366,7 +365,7 @@
 
   /* The portfolio's brand is a mono path, "~/nirmal", with a mauve "~/"; this site's is "~/notes". */
   .site-brand {
-    @apply min-h-11 shrink-0 items-center font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
+    @apply min-h-[44px] shrink-0 items-center font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
   }
 
   /* Phones' home link: the sister sites' mauve chevron, always in view in place of the wordmark. */
@@ -393,23 +392,24 @@
 
   .site-nav-links {
     /* One row on phones, even at 320px with a classic scrollbar (about 273px of content): six 44px
-       targets sit edge to edge with the spare space shared between them. Enlarged text wraps rather
-       than scrolling sideways. */
-    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-0 sm:ml-auto sm:w-auto sm:flex-nowrap sm:gap-6;
+       targets sit edge to edge with the spare space shared between them. Targets, gaps and icons are
+       sized in px, so enlarged root text grows only the words: they wrap onto a second compact row
+       rather than scrolling sideways or squeezing, and every target stays 44px tall. */
+    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-0 sm:ml-auto sm:w-auto sm:gap-x-[24px];
   }
 
   /* Header links repeat on every route, so their treatment lives in one class. */
   .site-nav-link {
-    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
+    @apply relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-[6px] text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
     transition: color 0.2s ease;
   }
 
   /* The label holds the visible icon and words and spans the link's full height, so the underline it
-     carries sits at the same height under every link and runs from the icon's left edge, across the
-     6px gap, to the end of the words. It leaves out the ⌘K hint and the target's padding; where icons
-     are hidden it spans the words alone, and under phones' bare search glyph, the glyph alone. */
+     carries sits at the same height under every section link and runs from the icon's left edge,
+     across the 6px gap, to the end of the words, leaving out the target's padding. Where icons are
+     hidden it spans the words alone. Search is a utility and carries no underline (see below). */
   .site-nav-label {
-    @apply relative inline-flex items-center gap-1.5 self-stretch;
+    @apply relative inline-flex items-center gap-[6px] self-stretch;
   }
 
   /* Leading nav icons: 15px Lucide outlines in the link's colour, 6px from the label. Phones have no
@@ -506,8 +506,9 @@
 
   /* Theme toggle, after nirmalkatariya.com: only shown once a script can act on it. */
   .theme-toggle {
-    /* 44px on phones, pulled into the gutter so its glyph lines up with the content edge. */
-    @apply hidden size-11 items-center justify-center -mr-2.5 text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:size-9;
+    /* 44px on phones (36px with a mouse), pulled into the gutter so its glyph lines up with the content
+       edge. Sized in px, so enlarged root text does not inflate it. */
+    @apply hidden size-[44px] items-center justify-center -mr-[10px] text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:size-[36px];
   }
 
   :root[data-theme] .theme-toggle {
@@ -961,13 +962,13 @@ html.theme-switching::view-transition-new(root) {
    there too, as on nirmalkatariya.com. */
 @media not ((hover: hover) and (pointer: fine)) {
   .theme-toggle {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 44px;
+    height: 44px;
   }
 
   /* Short labels such as "Blog" are narrower than 44px; the underline still spans only the icon and label. */
   .site-nav-link {
-    min-width: 2.75rem;
+    min-width: 44px;
   }
 
   .footer-link,

@@ -1,8 +1,8 @@
 /**
  * Slides the header's current-page underline from the old link to the new one as the router changes
  * page. The line stays inside the header and is never given its own view-transition snapshot: a
- * separate snapshot is placed in viewport coordinates, so on phones, where the header hides and
- * reveals with scrolling, it drifted vertically and could leave the frame while the header did not.
+ * separate snapshot is placed in viewport coordinates, so it could drift vertically away from the
+ * sticky header it belongs to.
  *
  * Instead the old line's position is read in header-local coordinates just before the swap, and the
  * new line animates horizontally from there (translate and width only) inside the live new header,
@@ -15,12 +15,12 @@ interface Geometry {
 }
 
 const selector = '[data-site-header] [data-nav-underline]';
-const duration = 300; // --motion-nav, shared with nirmalkatariya.com.
+const duration = 300; // The nav slide's timing on nirmalkatariya.com.
 const easing = 'cubic-bezier(0.16, 1, 0.3, 1)'; // --ease-out-expo.
 
 /** The visible underline's left edge and width, relative to the header's navigation row. */
-export function readUnderline(root: ParentNode = document): Geometry | undefined {
-  const line = root.querySelector<HTMLElement>(selector);
+function readUnderline(): Geometry | undefined {
+  const line = document.querySelector<HTMLElement>(selector);
   const navigation = line?.closest('nav');
   if (!line || !navigation || line.getClientRects().length === 0) return undefined;
   const lineBox = line.getBoundingClientRect();

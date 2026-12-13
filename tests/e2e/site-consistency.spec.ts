@@ -14,8 +14,7 @@ async function visibleHeaderControls(page: Page) {
       .map((node) => {
         const box = node.getBoundingClientRect();
         return {
-          // The key-cap hint is aria-hidden, so it is left out of the name, as assistive tech does.
-          name: node.getAttribute('aria-label') ?? node.textContent?.replace(/Ctrl K|⌘K/, '').replace(/\s+/g, ' ').trim() ?? '',
+          name: node.getAttribute('aria-label') ?? node.textContent?.replace(/\s+/g, ' ').trim() ?? '',
           left: box.left,
           right: box.right,
           width: box.width,
@@ -84,6 +83,45 @@ test('the phone header stays on one row of 44px targets at 320px, even beside a 
       expect(control.right, `${route} ${control.name} ends on screen`).toBeLessThanOrEqual(clientWidth);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(clientWidth);
+  }
+});
+
+test('enlarged root text wraps the header onto at most two compact rows of 44px targets', async ({ page }) => {
+  const sizes = isMobileProject() ? [[320, 800]] : [[320, 800], [640, 800], [1280, 800]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const fontSize of ['150%', '200%']) {
+      await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), fontSize);
+      const at = `${width}px at ${fontSize}`;
+      const header = page.locator('[data-site-header]');
+      // Targets are sized in px: only the words grow, so every target stays 44px tall, never rem-inflated.
+      await expect.poll(async () => (await box(header)).height, at).toBeLessThanOrEqual(2 * 44 + 1);
+      const controls = await visibleHeaderControls(page);
+      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(new Set(controls.map(({ centerY }) => centerY)).size, `${at} rows`).toBeLessThanOrEqual(2);
+      for (const control of controls) {
+        expect(control.height, `${at} ${control.name} height`).toBeGreaterThanOrEqual(width < 640 ? 44 : 36);
+        expect(control.height, `${at} ${control.name} height`).toBeLessThanOrEqual(44);
+        if (width < 640) expect(control.width, `${at} ${control.name} width`).toBeGreaterThanOrEqual(44);
+        expect(control.right, `${at} ${control.name} ends on screen`).toBeLessThanOrEqual(clientWidth);
+      }
+      // Laid out side by side: no two controls overlap, so no label is squeezed into its neighbour.
+      for (const [index, a] of controls.entries()) {
+        for (const b of controls.slice(index + 1)) {
+          if (a.centerY === b.centerY) expect(a.right <= b.left + 0.5 || b.right <= a.left + 0.5, `${at} ${a.name} / ${b.name}`).toBe(true);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(clientWidth);
+
+      // Still sticky, and an anchor lands below the taller header.
+      const anchor = page.locator('article h2[id]').nth(1);
+      await page.evaluate((id) => (location.hash = id), await anchor.getAttribute('id'));
+      await scrollSettled(page);
+      const [headerBox, anchorBox] = [await box(header), await box(anchor)];
+      expect(headerBox.y, at).toBeCloseTo(0, 0);
+      expect(anchorBox.y, `${at} anchor clears the header`).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+    }
   }
 });
 
@@ -353,7 +391,7 @@ test('keyboard focus walks the header in order with the shared mauve ring', asyn
   for (const name of expected) {
     await page.keyboard.press('Tab');
     const focused = page.locator(':focus');
-    const label = await focused.evaluate((node) => node.getAttribute('aria-label') ?? node.textContent?.replace(/\s+/g, ' ').replace(/(Ctrl K|⌘K)/, '').trim());
+    const label = await focused.evaluate((node) => node.getAttribute('aria-label') ?? node.textContent?.replace(/\s+/g, ' ').trim());
     expect(label).toBe(name);
     expect(await focused.evaluate((node) => getComputedStyle(node).boxShadow), `${name} shows a focus ring`).not.toBe('none');
   }
@@ -443,7 +481,7 @@ async function settledUnderline(page: Page, name: string) {
   await expect.poll(() => link.locator('[data-nav-underline]').evaluate((line) => line.getAnimations().length)).toBe(0);
   return page.locator('[data-site-header]').evaluate((header, linkName) => {
     const nav = header.querySelector('nav')!.getBoundingClientRect();
-    const link = [...header.querySelectorAll('a')].find((node) => (node.getAttribute('aria-label') ?? node.textContent?.replace(/Ctrl K|⌘K/, '').replace(/\s+/g, ' ').trim()) === linkName)!;
+    const link = [...header.querySelectorAll('a')].find((node) => (node.getAttribute('aria-label') ?? node.textContent?.replace(/\s+/g, ' ').trim()) === linkName)!;
     const label = link.querySelector('.site-nav-label')!.getBoundingClientRect();
     return { left: label.left - nav.left, width: label.width };
   }, name);
@@ -667,6 +705,8 @@ test('the header stays sticky and fully in view through swipes at phone, landsca
 });
 
 test('keyboard focus moving back up an article is never hidden under the header', async ({ page }) => {
+  // Sixty focus steps, each waiting for the smooth scroll to settle: slow in WebKit under load.
+  test.setTimeout(90_000);
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/blog/windows-subsystem-for-linux-wsl/');
