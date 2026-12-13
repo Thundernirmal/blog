@@ -12,7 +12,7 @@ const { newer, older } = Astro.props;
 
 {/* The home page's ruled band: two cells split by a hairline, each a label eyebrow over a display-weight title. */}
 {(newer || older) && (
-  <nav class="post-nav" aria-label="Article navigation" data-pagefind-ignore>
+  <nav class="post-nav" aria-label="Article navigation" data-pagefind-ignore data-reveal>
     {older && (
       <a class="post-nav-cell" href={getPostUrl(older)}>
         <span class="label text-muted-foreground"><span class="post-nav-arrow" aria-hidden="true">←</span> Older</span>

@@ -1,22 +1,47 @@
 ---
+import { ArrowUpIcon } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { SITE } from '@/config';
+
+const year = new Date().getFullYear();
+// Every route but the short 404 can run long enough on a phone to want a way back up.
+const showBackToTop = !Astro.url.pathname.startsWith('/404');
 ---
 
 <footer class="w-full" transition:name="site-footer" transition:animate="none">
   <Separator />
-  <div class="content-shell grid gap-2 py-6 text-sm leading-6 text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+  <div class="content-shell grid gap-2 py-6 text-sm leading-6 text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
     {/* Phones wrap this row, so the dots give way to spacing there and no line starts with a stray "·". */}
     <p class="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-2">
-      <span class="inline-flex items-center gap-x-2">Built by <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
+      <span class="inline-flex items-center gap-x-2">© {year} <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
       <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl}>Source</a></span>
       <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl}>Medium</a></span>
       <span class="inline-flex items-center gap-x-2"><span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href="/rss.xml">RSS</a></span>
     </p>
     {/* Like nirmalkatariya.com's footer, name the Catppuccin flavour in view. */}
-    <p class="flex flex-wrap items-center gap-x-2">
-      <span>Powered by Astro</span>
-      <span class="inline-flex items-center gap-x-2"><span aria-hidden="true">·</span><span>In Catppuccin <span class="footer-theme-name"></span></span></span>
-    </p>
+    <p>Built with Astro, in Catppuccin <span class="footer-theme-name"></span></p>
+    {showBackToTop && (
+      <a class="footer-top-link" href="#top" data-back-to-top>
+        <span class="text-status-positive" aria-hidden="true">$</span> Back to top
+        <ArrowUpIcon className="footer-top-icon size-3.5" aria-hidden="true" />
+      </a>
+    )}
   </div>
 </footer>
+
+<script>
+  // Scroll the page itself rather than following "#top", so the address keeps no stray fragment and
+  // focus starts again from the top of the page, as a fresh visit would.
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('[data-back-to-top]') : null;
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // Focusable only for this hand-off, so ordinary clicks on the page never land focus on it.
+    const target = document.getElementById('top');
+    if (!target) return;
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    target.focus({ preventScroll: true });
+  }, { capture: true }); // Ahead of the router's own link handling, which skips prevented clicks.
+</script>

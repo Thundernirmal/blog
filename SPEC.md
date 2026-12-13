@@ -112,9 +112,10 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 - Sticky header using the same translucent base background and border treatment as `zsh-web`.
 - Brand: terminal icon plus “Nirmal's Notes.”
 - Primary links: Home, Blog, Tags, About.
-- Search link includes a `⌘ K`/`Ctrl K` hint on desktop; the shortcut navigates to `/search/` and focuses the search input only when invoked by keyboard.
+- Search link includes a platform-specific `⌘K`/`Ctrl K` hint on desktop; the shortcut navigates to `/search/` and focuses the search input only when invoked by keyboard, and on `/search/` it refocuses the field with its query selected.
+- Only the current page's header link carries the 2px mauve underline, which slides between links during client-side navigation; hover changes text colour only. The header rule appears once the page scrolls.
 - External GitHub link has a visible label and external-link indication.
-- Footer links to the author site, source repository, Medium profile, and RSS.
+- Footer links to the author site, source repository, Medium profile, and RSS, names the Catppuccin flavour in view, and offers “$ Back to top” on every route except the 404.
 - Exactly one `<main>` landmark; page layouts must not nest another `<main>`.
 
 ### 7.2 Home
@@ -209,7 +210,7 @@ The implementation must run `npx shadcn@latest docs` for every selected componen
 
 ### 8.4 Motion
 
-- Optional first-load entrance motion is limited to opacity/transform on the home hero and card list.
+- Content is visible on load. As on nirmalkatariya.com, only blocks approaching from below the fold get a short entrance (340ms, opacity 0.65→1 and 7px), and reduced motion removes it.
 - No animation in the article body.
 - No `transition: all`.
 - Global `prefers-reduced-motion: reduce` fallback matches `zsh-web`.

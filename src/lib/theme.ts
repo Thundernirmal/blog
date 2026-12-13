@@ -1,3 +1,5 @@
+import { haptic } from '@/lib/haptics';
+
 /**
  * Catppuccin theme state, shared with nirmalkatariya.com's conventions: `data-theme`
  * on <html> is "latte" or "mocha", and an explicit choice is stored under the
@@ -25,52 +27,95 @@ export function storedTheme(): Theme | null {
 export function applyTheme(theme: Theme, doc: Document = document): void {
   doc.documentElement.dataset.theme = theme;
   for (const meta of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) meta.content = themeColors[theme];
-  for (const toggle of doc.querySelectorAll('[data-theme-toggle]')) toggle.setAttribute('aria-pressed', String(theme === 'mocha'));
+  for (const toggle of doc.querySelectorAll('[data-theme-toggle]')) {
+    toggle.setAttribute('aria-pressed', String(theme === 'mocha'));
+    // The icon shows the current theme; the tooltip says what a click does, as on the portfolio.
+    toggle.setAttribute('title', theme === 'mocha' ? 'Switch to light theme' : 'Switch to dark theme');
+  }
 }
 
+// On phones the view-transition snapshot covers the large viewport, including the strip under the
+// collapsible URL bar, so innerHeight can be too short and leave a corner that snaps over at the end.
+function snapshotSize(): { width: number; height: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100lvh;visibility:hidden;pointer-events:none';
+  document.body.append(probe);
+  const { width, height } = probe.getBoundingClientRect();
+  probe.remove();
+  return { width: Math.max(width, innerWidth), height: Math.max(height, innerHeight) };
+}
+
+let activeTransition: ViewTransition | undefined;
+let requestedTheme: Theme | undefined;
+
 /** Swaps the theme with nirmalkatariya.com's circular reveal, centred on the toggle. */
-function setTheme(theme: Theme, origin: Element): void {
-  try {
-    localStorage.setItem('theme', theme);
-  } catch {
-    // Storage can be blocked; the choice still applies to this page view.
+function setTheme(theme: Theme, origin: Element | null, persist = true): void {
+  if (persist) {
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Storage can be blocked; the choice still applies to this page view.
+    }
   }
-  if (theme === currentTheme()) return;
+  if (theme === currentTheme() && !activeTransition) return applyTheme(theme);
+  requestedTheme = theme;
 
   const root = document.documentElement;
   // Colour transitions would otherwise all start at once and repaint every frame under the reveal.
+  // A quick second toggle supersedes the first, so a stale swap or settle must not land late.
   const swap = () => {
+    if (theme !== requestedTheme) return;
     root.classList.add('theme-switching');
     applyTheme(theme);
   };
-  const settle = () => root.classList.remove('theme-switching');
+  const settle = () => {
+    if (theme !== requestedTheme) return;
+    requestedTheme = undefined;
+    root.classList.remove('theme-switching');
+  };
 
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     swap();
+    // Let one frame render the new theme with transitions held off, then release them.
     requestAnimationFrame(() => requestAnimationFrame(settle));
     return;
   }
 
-  const rect = origin.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const rect = origin?.getBoundingClientRect();
+  const { width, height } = snapshotSize();
+  const x = rect ? rect.left + rect.width / 2 : width / 2;
+  const y = rect ? rect.top + rect.height / 2 : 0;
+  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
   // Named page regions would otherwise cross-fade on their own instead of joining the reveal.
   root.classList.add('theme-switching');
+  activeTransition?.skipTransition();
   const transition = document.startViewTransition(swap);
-  transition.ready
-    .then(() => {
+  activeTransition = transition;
+  transition.ready.then(
+    () => {
+      if (activeTransition !== transition) return;
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
         {
-          duration: Math.min(900, Math.max(450, 300 + radius * 0.27)),
+          // Same timing as nirmalkatariya.com: ~350ms on a phone, capped at 650ms on large screens.
+          duration: Math.min(650, Math.max(350, 220 + radius * 0.2)),
+          // Ease-out sine: moving from the first frame and slowing evenly.
           easing: 'cubic-bezier(0.61, 1, 0.88, 1)',
           pseudoElement: '::view-transition-new(root)',
         },
       );
-    })
-    .catch(() => {});
-  transition.finished.finally(settle);
+    },
+    () => {}, // Superseded transitions reject ready.
+  );
+  transition.finished.finally(() => {
+    if (activeTransition !== transition) return;
+    activeTransition = undefined;
+    settle();
+  });
+}
+
+function toggleTheme(origin: Element): void {
+  setTheme((requestedTheme ?? currentTheme()) === 'mocha' ? 'latte' : 'mocha', origin);
 }
 
 let initialized = false;
@@ -85,12 +130,14 @@ export function initTheme(): void {
   document.addEventListener('astro:before-swap', (event) => applyTheme(currentTheme(), event.newDocument));
 
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-    if (!storedTheme()) applyTheme(event.matches ? 'mocha' : 'latte');
+    if (!storedTheme()) setTheme(event.matches ? 'mocha' : 'latte', null, false);
   });
 
   // Delegated so the toggle in each swapped-in header works without rebinding.
   document.addEventListener('click', (event) => {
     const toggle = event.target instanceof Element ? event.target.closest('[data-theme-toggle]') : null;
-    if (toggle) setTheme(currentTheme() === 'mocha' ? 'latte' : 'mocha', toggle);
+    if (!toggle) return;
+    haptic('toggle');
+    toggleTheme(toggle);
   });
 }

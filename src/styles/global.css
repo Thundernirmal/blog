@@ -65,6 +65,9 @@
   --rule-strong: color-mix(in oklab, var(--ctp-text) 38%, transparent);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 55%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-crust);
+  /* Scrollbar thumbs use nirmalkatariya.com's per-flavour surfaces. */
+  --scroll-thumb: var(--ctp-overlay0);
+  --scroll-thumb-hover: var(--ctp-overlay1);
 }
 
 /* Without a stored choice (or without JavaScript) the system preference decides. */
@@ -118,6 +121,8 @@
     --rule-strong: var(--ctp-surface1);
     --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
     --terminal-toolbar: var(--ctp-mantle);
+    --scroll-thumb: var(--ctp-surface2);
+    --scroll-thumb-hover: var(--ctp-overlay0);
   }
 }
 
@@ -170,6 +175,8 @@
   --rule-strong: var(--ctp-surface1);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-mantle);
+  --scroll-thumb: var(--ctp-surface2);
+  --scroll-thumb-hover: var(--ctp-overlay0);
 }
 
 :root {
@@ -208,6 +215,14 @@
   --status-positive: var(--tone-green);
   /* nirmalkatariya.com is built from square edges and hairline rules. */
   --radius: 0rem;
+
+  /* Motion tokens and easings shared with nirmalkatariya.com. */
+  --motion-press: 100ms;
+  --motion-hover: 220ms;
+  --motion-nav: 300ms;
+  --motion-enter: 340ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @theme inline {
@@ -260,9 +275,10 @@
   html {
     @apply scroll-smooth bg-background font-sans;
     scrollbar-gutter: stable;
-    /* Inherited by every scroller (page, contents column, code blocks, tables), so scrollbars use
-       the theme's own surfaces instead of the browser's default grays in either flavour. */
-    scrollbar-color: var(--ctp-surface2) transparent;
+    /* As on nirmalkatariya.com: the page's own track matches the page, so the stable gutter
+       disappears into it, and every inner scroller (contents column, code blocks, tables) gets
+       the flavour's thumb on a transparent track. */
+    scrollbar-color: var(--scroll-thumb) var(--background);
     scroll-padding-top: calc(var(--site-header-height, 5rem) + 1rem);
     -webkit-tap-highlight-color: color-mix(in srgb, var(--primary) 24%, transparent);
   }
@@ -299,6 +315,10 @@
     touch-action: manipulation;
   }
 
+  html * {
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--primary) 35%, transparent);
     color: var(--foreground);
@@ -319,6 +339,14 @@
 
   .site-header {
     padding-block-start: env(safe-area-inset-top);
+    transition:
+      transform 0.2s ease-out,
+      border-color 0.3s ease;
+  }
+
+  /* As on nirmalkatariya.com, the header rule appears once the page scrolls under it. */
+  .site-header:not([data-scrolled]) {
+    border-bottom-color: transparent;
   }
 
   .site-header[data-scroll-state="hidden"] {
@@ -374,38 +402,48 @@
 
   /* Header links repeat on every route, so their treatment lives in one class. */
   .site-nav-link {
-    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase transition-colors outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
+    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
+    transition: color 0.2s ease;
   }
 
-  .site-nav-link::after {
-    content: "";
+  /* The label (and the search icon on phones) spans the link's full height, so the underline it
+     carries sits at the same height under every link and covers the words, not the ⌘ K hint. */
+  .site-nav-label {
+    @apply relative inline-flex items-center gap-1 self-stretch;
+  }
+
+  /* As on nirmalkatariya.com, the underline is reserved for the current page: a 2px mauve line under
+     mauve text. Hover only changes the text colour, so the two never read alike. The line is a sized
+     box rather than a scaled one, so it stays crisp at fractional zoom, and its view-transition name
+     lets it slide from one link to the next as the router changes page. */
+  .site-nav-underline {
     position: absolute;
     inset-inline: 0;
-    bottom: 0.5rem;
-    height: 1px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    bottom: 6px;
+    height: 2px;
+    pointer-events: none;
+    background: var(--primary);
+    view-transition-name: site-nav-underline;
   }
 
   .site-nav-link[aria-current="page"] {
-    @apply text-foreground;
-  }
-
-  .site-nav-link[aria-current="page"]:not(.site-nav-home)::after {
-    transform: scaleX(1);
+    color: var(--primary);
   }
 
   @media (hover: hover) {
-    .site-nav-link:not(.site-nav-home):hover::after {
-      transform: scaleX(1);
+    .site-nav-link:not([aria-current="page"]):hover {
+      color: var(--foreground);
     }
   }
 
-  /* The search link's underline spans its label, not the shortcut hint or the phone icon. */
-  .site-nav-link[data-search-link]::after {
-    display: none;
+  /* Same key-cap as the portfolio's "Ctrl K": a hairline box in small mono. */
+  .kbd {
+    @apply items-center justify-center font-mono font-normal tracking-normal text-muted-foreground normal-case;
+    min-width: 1.5rem;
+    height: 1.25rem;
+    padding-inline: 0.3125rem;
+    border: 1px solid var(--border);
+    font-size: 0.625rem;
   }
 
   .site-nav-home {
@@ -573,6 +611,20 @@
     @apply inline-flex min-h-11 items-center text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring sm:min-h-6;
   }
 
+  /* The portfolio's "$ Back to top": a quiet mono link whose arrow lifts on hover. */
+  .footer-top-link {
+    @apply inline-flex min-h-11 w-fit items-center gap-1.5 font-mono text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring sm:min-h-6;
+    transition: color 0.2s ease;
+  }
+
+  .footer-top-icon {
+    transition: translate var(--motion-hover) ease;
+  }
+
+  .footer-top-link:is(:hover, :focus-visible) .footer-top-icon {
+    translate: 0 -3px;
+  }
+
   /* Like nirmalkatariya.com's footer, name the Catppuccin flavour in view. */
   .footer-theme-name::after {
     content: "Latte";
@@ -588,85 +640,31 @@
     content: "Mocha";
   }
 
+  /* Scroll reveals, as on nirmalkatariya.com: content is visible by default. src/lib/motion.ts marks
+     a block with data-enter only as it approaches from below, for one short, soft entrance. */
   @media (prefers-reduced-motion: no-preference) {
-    @keyframes content-reveal {
-      from {
-        opacity: 0;
-        transform: translateY(0.75rem);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    [data-enter]:not(:focus-within) {
+      animation: enter var(--motion-enter) var(--ease-out-expo) var(--reveal-delay, 0s) backwards;
     }
 
-    [data-page-enter] > *,
-    [data-reveal-list] > *,
+    /* Search results arrive all at once, so the first few cascade by the same short step. */
     .pagefind-ui .pf-result {
-      animation: content-reveal 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: enter var(--motion-enter) var(--ease-out-expo) backwards;
     }
 
-    [data-page-enter] > :nth-child(1) {
-      animation-delay: 40ms;
-    }
-
-    [data-page-enter] > :nth-child(2) {
-      animation-delay: 120ms;
-    }
-
-    [data-page-enter] > :nth-child(3) {
-      animation-delay: 200ms;
-    }
-
-    [data-reveal-list] > :nth-child(1),
-    .pagefind-ui .pf-result:nth-child(1) {
-      animation-delay: 180ms;
-    }
-
-    [data-reveal-list] > :nth-child(2),
     .pagefind-ui .pf-result:nth-child(2) {
-      animation-delay: 240ms;
+      animation-delay: 35ms;
     }
 
-    [data-reveal-list] > :nth-child(3),
-    .pagefind-ui .pf-result:nth-child(3) {
-      animation-delay: 300ms;
+    .pagefind-ui .pf-result:nth-child(n + 3) {
+      animation-delay: 70ms;
     }
+  }
 
-    [data-reveal-list] > :nth-child(4),
-    .pagefind-ui .pf-result:nth-child(4) {
-      animation-delay: 360ms;
-    }
-
-    [data-reveal-list] > :nth-child(5),
-    .pagefind-ui .pf-result:nth-child(5) {
-      animation-delay: 420ms;
-    }
-
-    [data-reveal-list] > :nth-child(6),
-    .pagefind-ui .pf-result:nth-child(6) {
-      animation-delay: 480ms;
-    }
-
-    [data-reveal-list] > :nth-child(7),
-    .pagefind-ui .pf-result:nth-child(7) {
-      animation-delay: 540ms;
-    }
-
-    [data-reveal-list] > :nth-child(8),
-    .pagefind-ui .pf-result:nth-child(8) {
-      animation-delay: 600ms;
-    }
-
-    [data-reveal-list] > :nth-child(9),
-    .pagefind-ui .pf-result:nth-child(9) {
-      animation-delay: 660ms;
-    }
-
-    [data-reveal-list] > :nth-child(n + 10),
-    .pagefind-ui .pf-result:nth-child(n + 10) {
-      animation-delay: 720ms;
+  @keyframes enter {
+    from {
+      opacity: 0.65;
+      translate: 0 7px;
     }
   }
 
@@ -902,6 +900,17 @@ html.theme-switching::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
+/* The current-page underline slides to the next link with the portfolio's navigation timing. */
+::view-transition-group(site-nav-underline) {
+  animation-duration: var(--motion-nav);
+  animation-timing-function: var(--ease-out-expo);
+}
+
+/* The article reading line wears the portfolio's progress gradient. */
+.reading-progress {
+  background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-pink), var(--ctp-peach));
+}
+
 /* The ⌘ K search shortcut needs a hardware keyboard; hide its hint on touch-first devices. */
 @media not ((hover: hover) and (pointer: fine)) {
   .keyboard-hint {
@@ -931,6 +940,8 @@ html.theme-switching::view-transition-new(root) {
   *,
   ::before,
   ::after {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

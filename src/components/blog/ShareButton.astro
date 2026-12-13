@@ -22,9 +22,19 @@ const { title, text } = Astro.props;
     <span data-share-label>Share Article</span>
   </button>
   <span class="sr-only" aria-live="polite" data-share-status></span>
+  {/* As on nirmalkatariya.com: when the clipboard refuses, offer the address to copy by hand. */}
+  <dialog class="share-dialog" aria-labelledby="share-dialog-title" data-share-dialog>
+    <form method="dialog" class="grid gap-4">
+      <p id="share-dialog-title" class="text-pretty">Clipboard unavailable. Copy this article link manually.</p>
+      <input class="share-dialog-input" type="url" readonly aria-label="Article link" data-share-url />
+      <button class="home-cta label justify-self-end" type="submit">Close</button>
+    </form>
+  </dialog>
 </div>
 
 <script>
+  import { haptic } from '@/lib/haptics';
+
   let cleanUpShareButtons: (() => void) | undefined;
 
   const copyText = async (value: string) => {
@@ -39,8 +49,9 @@ const { title, text } = Astro.props;
     input.className = 'fixed opacity-0 pointer-events-none';
     document.body.append(input);
     input.select();
-    (document as unknown as { execCommand: (command: string) => boolean }).execCommand('copy');
+    const copied = (document as unknown as { execCommand: (command: string) => boolean }).execCommand('copy');
     input.remove();
+    if (!copied) throw new Error('Copy command refused');
   };
 
   const initializeShareButtons = () => {
@@ -55,6 +66,8 @@ const { title, text } = Astro.props;
       const status = control.querySelector<HTMLElement>('[data-share-status]');
       const shareIcon = control.querySelector<HTMLElement>('[data-share-icon]');
       const copiedIcon = control.querySelector<HTMLElement>('[data-copied-icon]');
+      const dialog = control.querySelector<HTMLDialogElement>('[data-share-dialog]');
+      const manualField = control.querySelector<HTMLInputElement>('[data-share-url]');
       if (!button || !label || !status) continue;
 
       let resetTimer = 0;
@@ -78,22 +91,43 @@ const { title, text } = Astro.props;
             return;
           }
 
-          await copyText(shareData.url);
+          try {
+            await copyText(shareData.url);
+          } catch {
+            if (!dialog || !manualField) throw new Error('No manual copy fallback');
+            manualField.value = shareData.url;
+            dialog.showModal();
+            manualField.select();
+            return;
+          }
+          haptic('success');
           window.clearTimeout(resetTimer);
           label.textContent = 'Link Copied';
           status.textContent = 'Article link copied to clipboard.';
           shareIcon?.classList.add('hidden');
           copiedIcon?.classList.remove('hidden');
-          resetTimer = window.setTimeout(reset, 2500);
+          resetTimer = window.setTimeout(reset, 2000);
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') return;
           status.textContent = 'Could not share this article. Copy the address from your browser instead.';
         }
       };
 
+      // Clicking the backdrop (outside the panel) closes the dialog, like Escape does.
+      const closeFromBackdrop = (event: MouseEvent) => {
+        if (event.target === dialog) dialog?.close();
+      };
+
+      // Safari does not focus a clicked button, so hand focus back to it explicitly.
+      const returnFocus = () => button.focus();
+
       button.addEventListener('click', handleShare);
+      dialog?.addEventListener('click', closeFromBackdrop);
+      dialog?.addEventListener('close', returnFocus);
       cleanups.push(() => {
         button.removeEventListener('click', handleShare);
+        dialog?.removeEventListener('click', closeFromBackdrop);
+        dialog?.removeEventListener('close', returnFocus);
         window.clearTimeout(resetTimer);
       });
     }
@@ -104,3 +138,33 @@ const { title, text } = Astro.props;
   document.addEventListener('astro:page-load', initializeShareButtons);
   initializeShareButtons();
 </script>
+
+<style>
+  .share-dialog {
+    margin: auto;
+    width: min(32rem, calc(100vw - 2rem));
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    padding: 1.25rem;
+  }
+
+  /* The same deep scrim as the portfolio's menu, so the panel lifts off the page in either flavour. */
+  .share-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-crust) 80%, transparent);
+  }
+
+  :global([data-theme="latte"]) .share-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-text) 44%, transparent);
+  }
+
+  .share-dialog-input {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--input);
+    background: var(--card);
+    padding-inline: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+  }
+</style>
