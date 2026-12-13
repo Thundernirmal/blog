@@ -29,6 +29,7 @@ export function readUnderline(root: ParentNode = document): Geometry | undefined
 }
 
 let previous: Geometry | undefined;
+let transitionReady: Promise<unknown> | undefined;
 let initialized = false;
 
 export function initNavUnderline(): void {
@@ -36,14 +37,17 @@ export function initNavUnderline(): void {
   initialized = true;
 
   // Read mid-slide too: a rapid second navigation starts from wherever the line is drawn now.
-  document.addEventListener('astro:before-swap', () => {
+  document.addEventListener('astro:before-swap', (event) => {
     previous = readUnderline();
+    transitionReady = (event as Event & { viewTransition?: ViewTransition }).viewTransition?.ready;
   });
 
   // after-swap runs before the incoming page is painted, so the line never shows at its end first.
   document.addEventListener('astro:after-swap', () => {
     const from = previous;
+    const ready = transitionReady;
     previous = undefined;
+    transitionReady = undefined;
     const line = document.querySelector<HTMLElement>(selector);
     const to = readUnderline();
     if (!from || !to || !line || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -51,12 +55,19 @@ export function initNavUnderline(): void {
     const shift = from.left - to.left;
     if (Math.abs(shift) < 0.5 && Math.abs(from.width - to.width) < 0.5) return;
     // Width rather than scaleX, so the 2px line stays crisp; no vertical component at all.
-    line.animate(
+    const slide = line.animate(
       [
         { translate: `${shift}px 0`, width: `${from.width}px` },
         { translate: '0 0', width: `${to.width}px` },
       ],
       { duration, easing },
     );
+    // Hold the line at the old link until the view transition starts painting. WebKit paints no
+    // frames while it sets the transition up, so a slide started now would show up nearly finished.
+    slide.pause();
+    const timeout = new Promise((resolve) => setTimeout(resolve, 250));
+    Promise.race([Promise.resolve(ready).catch(() => undefined), timeout]).then(() => {
+      if (slide.playState === 'paused') slide.play();
+    });
   });
 }
