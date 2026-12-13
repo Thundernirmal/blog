@@ -86,6 +86,20 @@ test('the header toggle switches, persists, and carries the theme across navigat
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('latte');
 });
 
+test('rapid theme toggles settle on the last choice with the tooltip in step', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/tags/');
+  const toggle = page.locator('[data-theme-toggle]');
+  await expect(toggle).toHaveAttribute('title', 'Switch to dark theme');
+  // Three clicks inside one reveal: each supersedes the last, and the odd count lands on Mocha.
+  for (let index = 0; index < 3; index++) await toggle.click({ delay: 10 });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'mocha');
+  await expect(page.locator('html')).not.toHaveClass(/theme-switching/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('title', 'Switch to light theme');
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('mocha');
+});
+
 test('without JavaScript the system scheme applies and the inert toggle stays hidden', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: 'dark' });
   const page = await context.newPage();
@@ -120,6 +134,47 @@ test('code blocks follow the page flavour', async ({ page }) => {
 test('navigation exposes the current section', async ({ page }) => {
   await page.goto('/blog/');
   await expect(page.getByRole('link', { name: 'Blog', exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test('only the current page carries the mauve nav underline, and hover changes colour alone', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/tags/');
+  const header = page.locator('[data-site-header]');
+  const underline = header.locator('.site-nav-underline');
+  await expect(underline).toHaveCount(1);
+  const current = header.getByRole('link', { name: 'Tags', exact: true });
+  await expect(current.locator('.site-nav-underline')).toHaveCount(1);
+  const styles = await current.evaluate((link) => {
+    const line = link.querySelector('.site-nav-underline')!;
+    return { text: getComputedStyle(link).color, line: getComputedStyle(line).backgroundColor, height: getComputedStyle(line).height, name: getComputedStyle(line).viewTransitionName };
+  });
+  expect(styles.line).toBe(styles.text);
+  expect(styles.height).toBe('2px');
+  expect(styles.name).toBe('site-nav-underline');
+
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    const about = header.getByRole('link', { name: 'About', exact: true });
+    const before = await about.evaluate((link) => getComputedStyle(link).color);
+    await about.hover();
+    await expect.poll(() => about.evaluate((link) => getComputedStyle(link).color)).not.toBe(before);
+    await expect(header.locator('.site-nav-underline')).toHaveCount(1);
+  }
+
+  // The home page has no section link of its own, so no underline at all.
+  await page.goto('/');
+  await expect(page.locator('[data-site-header] .site-nav-underline')).toHaveCount(0);
+});
+
+test('the header rule appears once the page scrolls under it', async ({ page }) => {
+  for (const route of ['/', '/blog/windows-subsystem-for-linux-wsl/']) {
+    await page.goto(route);
+    const header = page.locator('[data-site-header]');
+    await expect(header).not.toHaveAttribute('data-scrolled');
+    expect(await header.evaluate((node) => getComputedStyle(node).borderBottomColor), route).toBe('rgba(0, 0, 0, 0)');
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect(header).toHaveAttribute('data-scrolled', '');
+    await expect.poll(() => header.evaluate((node) => getComputedStyle(node).borderBottomColor), { message: route }).not.toBe('rgba(0, 0, 0, 0)');
+  }
 });
 
 test('SEO metadata keeps utility and thin archive pages out of search', async ({ page }) => {
@@ -188,26 +243,50 @@ test('the home header reveals its brand after the hero title scrolls away', asyn
   await expect(navigation).toHaveAttribute('data-brand-visible', 'false');
 });
 
-test('page sections and repeated content share the entrance animation', async ({ page }) => {
+test('content is visible on load and only blocks scrolling in from below get the entrance', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/blog/');
 
-  const pageSections = page.locator('[data-page-enter] > *');
-  const postCards = page.locator('[data-reveal-list] > li');
-  await expect(pageSections).toHaveCount(2);
-  await expect(postCards).toHaveCount(3);
+  const rows = page.locator('.post-list > .post-row');
+  await expect(rows).toHaveCount(4);
+  // Nothing on screen when the page appears is animated or faded.
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.first().evaluate((node) => [getComputedStyle(node).animationName, getComputedStyle(node).opacity])).toEqual(['none', '1']);
 
-  for (const element of [pageSections.first(), pageSections.last(), postCards.first(), postCards.last()]) {
-    await expect.poll(() => element.evaluate((node) => getComputedStyle(node).animationName)).toBe('content-reveal');
+  // The last row starts well below the fold; scrolling down to it plays the short "content-enter" animation once.
+  const last = rows.last();
+  // Record the animation's name and starting frame, so a keyframes name clash that swaps in another animation fails.
+  await last.evaluate((node) => {
+    new MutationObserver(() => {
+      if (!node.hasAttribute('data-enter')) return;
+      const effect = node.getAnimations()[0]?.effect as KeyframeEffect | undefined;
+      const from = effect?.getKeyframes()[0];
+      (window as Window & { entered?: string }).entered = `${getComputedStyle(node).animationName} ${from?.opacity} ${from?.translate}`;
+    }).observe(node, { attributes: true, attributeFilter: ['data-enter'] });
+  });
+  // Scroll in small steps, as a reader would; a single jump lands the row in the upper half, where it stays still.
+  // Each step waits two frames, so the intersection observer reports before the next step even under load.
+  for (let step = 0; step < 40; step++) {
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          window.scrollBy({ top: 60, behavior: 'instant' });
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
+    );
   }
-
-  const cardDelays = await postCards.evaluateAll((cards) => cards.map((card) => Number.parseFloat(getComputedStyle(card).animationDelay)));
-  expect(cardDelays).toEqual([...cardDelays].sort((first, second) => first - second));
-  expect(new Set(cardDelays).size).toBe(cardDelays.length);
+  await expect.poll(() => page.evaluate(() => (window as Window & { entered?: string }).entered)).toBe('content-enter 0.65 0px 7px');
+  await expect(last).not.toHaveAttribute('data-enter');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
-  await expect.poll(() => postCards.first().evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+  for (let step = 0; step < 20; step++) {
+    await page.evaluate(() => window.scrollBy({ top: 120, behavior: 'instant' }));
+    await page.waitForTimeout(20);
+  }
+  await page.waitForTimeout(400);
+  expect(await page.locator('[data-enter]').count()).toBe(0);
 });
 
 test('the mobile header keeps a stable height and follows scroll direction', async ({ page }) => {
@@ -296,6 +375,45 @@ test('the search shortcut navigates and hands off focus', async ({ page }) => {
   await page.keyboard.press('Control+K');
   await expect(page).toHaveURL(/\/search\/$/);
   await expect(page.locator('pagefind-input input')).toBeFocused();
+});
+
+test('the search shortcut on the search page keeps the query and refocuses the field', async ({ page }) => {
+  await page.goto('/search/?q=WSL');
+  const field = page.locator('pagefind-input input');
+  await expect(page.locator('pagefind-results')).toContainText('Windows Subsystem for Linux');
+  await page.locator('h1').click();
+  await page.keyboard.press('Control+K');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('WSL');
+  await expect(page).toHaveURL(/\/search\/\?q=WSL$/);
+  expect(await field.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 3]);
+});
+
+test('the shortcut hint names the platform key, as on the portfolio', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 640);
+  await page.goto('/blog/');
+  const isApple = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+  await expect(page.locator('[data-site-header] [data-mod-key]')).toHaveText(isApple ? '⌘K' : 'Ctrl K');
+  // The hint survives client-side navigation, where the header is swapped in.
+  await page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true }).click();
+  await expect(page).toHaveURL(/\/tags\/$/);
+  await expect(page.locator('[data-site-header] [data-mod-key]')).toHaveText(isApple ? '⌘K' : 'Ctrl K');
+});
+
+test('back to top returns to the top without leaving a fragment in the address', async ({ page }) => {
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  const link = page.getByRole('contentinfo').getByRole('link', { name: 'Back to top' });
+  await link.scrollIntoViewIfNeeded();
+  await link.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page).toHaveURL(/\/blog\/windows-subsystem-for-linux-wsl\/$/);
+  await expect(page.locator('#top')).toBeFocused();
+  // Its focus hand-off is temporary, so ordinary clicks never land on the page wrapper.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#top')).not.toHaveAttribute('tabindex');
+
+  await page.goto('/404.html');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Back to top' })).toHaveCount(0);
 });
 
 test('the skip link moves focus to the main content', async ({ page }) => {
@@ -439,6 +557,31 @@ test('the share control copies the article URL when native sharing is unavailabl
     await expect(page.getByRole('button', { name: 'Link Copied' })).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await expect.poll(() => page.evaluate(() => (window as Window & { copiedArticleUrl?: string }).copiedArticleUrl)).toMatch(/\/blog\/windows-subsystem-for-linux-wsl\/$/);
+});
+
+test('the share control offers the link to copy by hand when the clipboard refuses', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+    });
+    // The copy-command fallback refuses too, so no route to the clipboard is left.
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+  });
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  const dialog = page.getByRole('dialog', { name: /Clipboard unavailable/ });
+
+  await expect(async () => {
+    await page.locator('[data-share-button]').click();
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  const field = dialog.getByRole('textbox', { name: 'Article link' });
+  await expect(field).toHaveValue(/\/blog\/windows-subsystem-for-linux-wsl\/$/);
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-share-button]')).toBeFocused();
 });
 
 test('the desktop table of contents does not scroll horizontally', async ({ page }) => {

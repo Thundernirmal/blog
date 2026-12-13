@@ -52,12 +52,12 @@ const isArticle = seoProps.type === 'article';
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <div class="flex min-h-screen w-full flex-col">
+    {/* "Back to top" in the footer returns here; focus restarts from the header, as on a fresh visit. */}
+    <div id="top" class="flex min-h-screen w-full flex-col outline-none">
       <Header readingProgress={isArticle} />
       <main
         id="main-content"
         tabindex="-1"
-        data-page-enter
         transition:name="page-content"
         transition:animate="fade"
         class:list={['content-shell grid grid-cols-[minmax(0,1fr)] flex-1 content-start gap-8 py-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:py-14', mainClass]}
