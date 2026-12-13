@@ -116,7 +116,7 @@ test('enlarged root text wraps the header onto at most two compact rows of 44px 
 
       // Still sticky, and an anchor lands below the taller header.
       const anchor = page.locator('article h2[id]').nth(1);
-      await page.evaluate((id) => (location.hash = id), await anchor.getAttribute('id'));
+      await anchor.evaluate((node) => (location.hash = node.id));
       await scrollSettled(page);
       const [headerBox, anchorBox] = [await box(header), await box(anchor)];
       expect(headerBox.y, at).toBeCloseTo(0, 0);
