@@ -1,5 +1,5 @@
 ---
-import { BookOpenIcon, HomeIcon, SearchIcon } from 'lucide-react';
+import { HomeIcon, NotebookPenIcon, SearchIcon } from 'lucide-react';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import TerminalPrompt from '@/components/TerminalPrompt.astro';
 import TerminalWindow from '@/components/TerminalWindow.astro';
@@ -25,7 +25,7 @@ import LabelLink from '@/components/LabelLink.astro';
 
     <nav class="flex flex-wrap gap-x-6" aria-label="Recovery links">
       <LabelLink href="/" icon={HomeIcon}>Home</LabelLink>
-      <LabelLink href="/blog/" icon={BookOpenIcon}>Blog</LabelLink>
+      <LabelLink href="/blog/" icon={NotebookPenIcon}>Blog</LabelLink>
       <LabelLink href="/search/" icon={SearchIcon}>Search</LabelLink>
     </nav>
   </section>

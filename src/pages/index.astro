@@ -1,5 +1,5 @@
 ---
-import { BookOpenIcon, LibraryIcon, RssIcon } from 'lucide-react';
+import { BookOpenIcon, NotebookPenIcon, RssIcon } from 'lucide-react';
 import LabelLink from '@/components/LabelLink.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/layout/PageHeader.astro';
@@ -65,6 +65,6 @@ const structuredData = {
       </Empty>
     )}
 
-    <LabelLink href="/blog/" icon={LibraryIcon}>View All {posts.length} Articles</LabelLink>
+    <LabelLink href="/blog/" icon={NotebookPenIcon}>View All {posts.length} Articles</LabelLink>
   </section>
 </BaseLayout>

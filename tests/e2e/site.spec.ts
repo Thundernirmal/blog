@@ -203,11 +203,12 @@ test('the about page reflects the current profile and portfolio variants', async
   // Ruled cells with label links, not raised cards with filled buttons.
   await expect(page.locator('.home-band > .home-cell')).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveClass(/home-cta/);
-  // Off-site links say so: a trailing ↗ and a new-tab note for screen readers.
+  // Off-site links say so: a trailing Lucide ArrowUpRight and a new-tab note for screen readers.
   for (const name of ['Personal Site', 'Retro Site', 'GitHub', 'Medium']) {
     const link = page.locator('main').getByRole('link', { name: `${name} (opens in a new tab)` });
     await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toContainText('↗');
+    await expect(link.locator('svg.lucide-arrow-up-right')).toHaveCount(1);
+    await expect(link).not.toContainText('↗');
   }
   await expect(page.getByRole('link', { name: 'Retro Site' })).toHaveAttribute('href', 'https://retro.nirmalkatariya.com');
 });
@@ -626,7 +627,7 @@ test('the search shortcut hint shows only with a fine pointer and hover', async 
   }
 });
 
-test('the header brand is the portfolio-style "~/notes" path, and "~/" alone links home on phones', async ({ page }) => {
+test('the header brand is the portfolio-style "~/notes" path, and a mauve chevron links home on phones', async ({ page }) => {
   await page.goto('/tags/');
   const header = page.locator('[data-site-header]');
   if ((page.viewportSize()?.width ?? 0) >= 640) {
@@ -638,7 +639,7 @@ test('the header brand is the portfolio-style "~/notes" path, and "~/" alone lin
   } else {
     const home = header.getByRole('link', { name: 'Home', exact: true });
     await expect(home).toBeVisible();
-    await expect(home).toHaveText('~/');
+    await expect(home.locator('svg.lucide-chevron-right')).toHaveCount(1);
   }
 });
 
@@ -732,7 +733,7 @@ test('older and newer articles sit in a ruled two-cell band', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const band = page.getByRole('navigation', { name: 'Article navigation' });
-  const older = band.getByRole('link', { name: /^← Older|^Older/ });
+  const older = band.getByRole('link', { name: /^Older/ });
   const newer = band.getByRole('link', { name: /^Newer/ });
   await expect(older).toBeVisible();
   await expect(newer).toBeVisible();
@@ -763,12 +764,12 @@ test('label links lead with an icon for their purpose, not a generic arrow', asy
   await page.goto('/');
   const rss = page.getByRole('link', { name: 'RSS Feed', exact: true });
   await expect(rss.locator('svg.lucide-rss')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ }).locator('svg.lucide-library')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ }).locator('svg.lucide-notebook-pen')).toHaveCount(1);
   await expect(page.locator('.home-band').getByRole('link', { name: /^Read article/ }).first().locator('svg.lucide-book-open')).toHaveCount(1);
-  // No label link falls back to a bare "→".
+  // No label link falls back to a bare arrow glyph.
   for (const route of ['/', '/blog/', '/blog/windows-subsystem-for-linux-wsl/']) {
     await page.goto(route);
-    expect(await page.locator('main .home-cta').evaluateAll((links) => links.filter((link) => link.textContent?.includes('→')).length), route).toBe(0);
+    expect(await page.locator('main .home-cta').evaluateAll((links) => links.filter((link) => /[←→↗]/.test(link.textContent ?? '')).length), route).toBe(0);
   }
 });
 

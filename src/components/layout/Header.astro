@@ -1,5 +1,5 @@
 ---
-import { SearchIcon } from 'lucide-react';
+import { ArrowUpRightIcon, ChevronRightIcon, NotebookPenIcon, SearchIcon, TagsIcon, UserRoundIcon } from 'lucide-react';
 import { SITE } from '@/config';
 
 const path = Astro.url.pathname;
@@ -10,10 +10,12 @@ interface Props {
 }
 
 const { readingProgress = false } = Astro.props;
+// Leading icons follow the sister sites' shared nav spec: Lucide outlines at 15px, stroke 2, in the
+// link's own colour. global.css hides them on phones and at crowded widths, keeping the labels.
 const links = [
-  { href: '/blog/', label: 'Blog', active: path.startsWith('/blog') },
-  { href: '/tags/', label: 'Tags', active: path.startsWith('/tags') },
-  { href: '/about/', label: 'About', active: path.startsWith('/about') },
+  { href: '/blog/', label: 'Blog', icon: NotebookPenIcon, active: path.startsWith('/blog') },
+  { href: '/tags/', label: 'Tags', icon: TagsIcon, active: path.startsWith('/tags') },
+  { href: '/about/', label: 'About', icon: UserRoundIcon, active: path.startsWith('/about') },
 ];
 ---
 
@@ -41,25 +43,31 @@ const links = [
     </a>
 
     <div class="site-nav-links">
-      {/* The wordmark is hidden on phones, so its mauve "~/" alone links Home and leaves room for the labelled sections. */}
-      <a href="/" aria-current={isHome ? 'page' : undefined} aria-label="Home" class="site-nav-link site-nav-home sm:hidden" data-astro-prefetch="hover"><span class="site-nav-home-mark" aria-hidden="true">~/</span></a>
-      {links.map(({ href, label, active }) => (
+      {/* The wordmark is hidden on phones, so a mauve chevron (the sister sites' small-screen home mark) links Home there. */}
+      <a href="/" aria-current={isHome ? 'page' : undefined} aria-label="Home" class="site-nav-link site-nav-home sm:hidden" data-astro-prefetch="hover">
+        <ChevronRightIcon className="site-nav-home-mark" size={18} strokeWidth={2} aria-hidden="true" />
+      </a>
+      {links.map(({ href, label, icon: Icon, active }) => (
         <a href={href} aria-current={active ? 'page' : undefined} class="site-nav-link" data-astro-prefetch="hover">
+          <Icon className="site-nav-icon" size={15} strokeWidth={2} aria-hidden="true" />
           <span class="site-nav-label">{label}{active && <span class="site-nav-underline" aria-hidden="true"></span>}</span>
         </a>
       ))}
-      <a href="/search/" aria-current={isSearch ? 'page' : undefined} class="site-nav-link" data-search-link data-astro-prefetch="hover">
+      {/* Icon-only on phones (an 18px glyph in a 44px target), labelled from the first desktop width. */}
+      <a href="/search/" aria-current={isSearch ? 'page' : undefined} class="site-nav-link site-nav-search" data-search-link data-astro-prefetch="hover">
+        <SearchIcon className="site-nav-icon site-nav-search-icon" size={15} strokeWidth={2} aria-hidden="true" />
         <span class="site-nav-label">
-          <SearchIcon className="size-4 sm:hidden" aria-hidden="true" />
           <span class="sr-only sm:not-sr-only">Search</span>
           {isSearch && <span class="site-nav-underline" aria-hidden="true"></span>}
         </span>
         <span class="sr-only"> articles</span>
         {/* "Ctrl K" until the script below finds an Apple keyboard, as on the portfolio. */}
-        <span class="kbd keyboard-hint ml-1 hidden sm:inline-flex" aria-hidden="true" data-mod-key>Ctrl K</span>
+        <span class="kbd keyboard-hint ml-0.5 hidden sm:inline-flex" aria-hidden="true" data-mod-key>Ctrl K</span>
       </a>
       <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" class="site-nav-link hidden lg:inline-flex">
-        GitHub<span class="site-nav-arrow" aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span>
+        GitHub
+        <ArrowUpRightIcon className="external-icon" size={14} strokeWidth={2} aria-hidden="true" />
+        <span class="sr-only"> (opens in a new tab)</span>
       </a>
       {/* src/lib/theme.ts keeps aria-pressed in sync; hidden until the pre-paint script has run. */}
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false">

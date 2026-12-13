@@ -374,8 +374,9 @@
     @apply min-h-11 shrink-0 items-center font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
   }
 
+  /* Phones' home link: the sister sites' mauve chevron, always in view in place of the wordmark. */
   .site-nav-home-mark {
-    @apply font-mono text-sm font-medium tracking-normal text-primary normal-case;
+    @apply size-[18px] shrink-0 text-primary;
   }
 
   /* On the home page the brand waits until the page title scrolls away, as the portfolio's does. */
@@ -396,20 +397,58 @@
   }
 
   .site-nav-links {
-    /* One row on phones; it wraps rather than scrolling sideways when text is enlarged. */
-    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 sm:ml-auto sm:w-auto sm:flex-nowrap sm:gap-6;
+    /* One row on phones, even at 320px with a classic scrollbar (about 273px of content): six 44px
+       targets sit edge to edge with the spare space shared between them. Enlarged text wraps rather
+       than scrolling sideways. */
+    @apply flex w-full min-w-0 flex-wrap items-center justify-between gap-x-0 sm:ml-auto sm:w-auto sm:flex-nowrap sm:gap-6;
   }
 
   /* Header links repeat on every route, so their treatment lives in one class. */
   .site-nav-link {
-    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
+    @apply relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-[0.6875rem] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase outline-none select-none focus-visible:ring-3 focus-visible:ring-ring sm:min-w-0 sm:text-xs sm:tracking-[0.14em];
     transition: color 0.2s ease;
   }
 
-  /* The label (and the search icon on phones) spans the link's full height, so the underline it
-     carries sits at the same height under every link and covers the words, not the ⌘ K hint. */
+  /* The label spans the link's full height, so the underline it carries sits at the same height under
+     every link and covers the words alone: not the leading icon, nor the ⌘K hint. */
   .site-nav-label {
-    @apply relative inline-flex items-center gap-1 self-stretch;
+    @apply relative inline-flex items-center self-stretch;
+  }
+
+  /* Search is a bare icon on phones, so there its label (and underline) sits under the 18px glyph. */
+  @media (width < 40rem) {
+    .site-nav-search .site-nav-label {
+      @apply absolute inset-y-0 left-1/2 w-[18px] -translate-x-1/2;
+    }
+  }
+
+  /* Leading nav icons: 15px Lucide outlines in the link's colour, 6px from the label. Phones have no
+     room for them, and neither do the first desktop widths, so they wait until the row has space. */
+  .site-nav-icon {
+    @apply hidden size-[15px] shrink-0;
+  }
+
+  /* Search is icon-only on phones: an 18px glyph, like the theme toggle's, in a 44px target. */
+  .site-nav-search-icon {
+    @apply block size-[18px] sm:hidden;
+  }
+
+  @media (min-width: 48rem) {
+    .site-nav-icon,
+    .site-nav-search-icon {
+      @apply block size-[15px];
+    }
+  }
+
+  /* External links end in Lucide's ArrowUpRight at 14px, which nudges toward its destination on hover. */
+  .external-icon {
+    @apply size-3.5 shrink-0;
+    transition: translate var(--motion-hover) ease;
+  }
+
+  a:is(:hover, :focus-visible) > .external-icon,
+  a:is(:hover, :focus-visible) > span > .external-icon {
+    translate: 1px -1px;
   }
 
   /* As on nirmalkatariya.com, the underline is reserved for the current page: a 2px mauve line under
@@ -450,13 +489,10 @@
     @apply justify-start;
   }
 
-  .site-nav-arrow {
-    @apply text-[0.875em] tracking-normal;
-  }
-
   /* Theme toggle, after nirmalkatariya.com: only shown once a script can act on it. */
   .theme-toggle {
-    @apply hidden size-11 items-center justify-center text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:-mr-2.5 sm:size-9;
+    /* 44px on phones, pulled into the gutter so its glyph lines up with the content edge. */
+    @apply hidden size-11 items-center justify-center -mr-2.5 text-muted-foreground transition-[color,transform] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring active:scale-90 sm:size-9;
   }
 
   :root[data-theme] .theme-toggle {
@@ -511,7 +547,7 @@
 
   /* Older/Newer arrows show direction, so they are the one place a label keeps an arrow. */
   .post-nav-arrow {
-    @apply inline-block text-sm leading-none tracking-normal transition-transform duration-300 ease-out;
+    @apply inline-block size-3.5 shrink-0 transition-transform duration-300 ease-out;
   }
 
 
@@ -912,10 +948,30 @@ html.theme-switching::view-transition-new(root) {
   background: linear-gradient(90deg, var(--ctp-mauve), var(--ctp-pink), var(--ctp-peach));
 }
 
-/* The ⌘ K search shortcut needs a hardware keyboard; hide its hint on touch-first devices. */
+/* The ⌘K search shortcut needs a hardware keyboard; hide its hint on touch-first devices. */
 @media not ((hover: hover) and (pointer: fine)) {
   .keyboard-hint {
     display: none !important;
+  }
+}
+
+/* Touch tablets get the desktop layout, so controls that are compact for a mouse keep 44px targets
+   there too, as on nirmalkatariya.com. Same touch-first test as the shortcut hint above. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .theme-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* Short labels such as "Blog" are narrower than 44px; the underline still spans the label alone. */
+  .site-nav-link {
+    min-width: 2.75rem;
+  }
+
+  .footer-link,
+  .footer-top-link,
+  .breadcrumb-link {
+    min-height: 2.75rem;
   }
 }
 
