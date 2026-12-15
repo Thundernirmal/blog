@@ -22,7 +22,8 @@
     "import:medium": "node scripts/import-medium.mjs",
     "check:external-links": "node scripts/check-external-links.mjs",
     "test:e2e": "playwright test",
-    "test": "npm run check && npm run build && npm run test:e2e"
+    "test": "npm run check && npm run build && npm run test:e2e",
+    "test:lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.2.2",
@@ -51,7 +52,9 @@
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "cheerio": "^1.1.2",
+    "chrome-launcher": "^1.2.3",
     "fast-xml-parser": "^5.2.5",
+    "lighthouse": "^13.8.0",
     "pagefind": "^1.5.2",
     "shadcn": "^4.16.2",
     "tailwindcss": "^4.3.3",

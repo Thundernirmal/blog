@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import expressiveCode from 'astro-expressive-code';
 import tailwindcss from '@tailwindcss/vite';
 import { unified } from '@astrojs/markdown-remark';
+import { preloadAssets } from './scripts/preload-assets.mjs';
 
 function rehypeAccessibleTables() {
   /** @param {{ children?: Array<Record<string, any>> }} tree */
@@ -38,7 +39,8 @@ export default defineConfig({
   site: 'https://blog.nirmalkatariya.com',
   output: 'static',
   trailingSlash: 'always',
-  prefetch: true,
+  // Warm ordinary links on hover. Search links opt out.
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   image: {
     layout: 'constrained',
     responsiveStyles: true,
@@ -57,8 +59,28 @@ export default defineConfig({
         return pathname !== '/search/' && !isTagDetailPage;
       },
     }),
+    preloadAssets,
   ],
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // One shared chunk for the router, prefetch and the small helpers the
+          // header and share buttons import, instead of several tiny requests.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'router',
+                test: (id) => /\/astro\/(?:dist|virtual-modules)\/(?:transitions|prefetch)/.test(id)
+                  || id.endsWith('astro:transitions/client')
+                  || id.endsWith('/src/lib/haptics.ts'),
+                priority: 1,
+              },
+            ],
+          },
+        },
+      },
+    },
   },
 });

@@ -16,7 +16,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
 {visible.length >= 3 && (
   <>
     <details class="-order-1 min-w-0 border bg-card p-4 lg:hidden" data-pagefind-ignore data-table-of-contents>
-      <summary class="min-h-11 cursor-pointer py-2" data-toc-summary>
+      <summary class="min-h-11 cursor-pointer py-2">
         <span class="label">On This Page</span>
         <span class="mt-1.5 block truncate text-sm text-muted-foreground" data-toc-current>{visible[0]?.text}</span>
       </summary>
@@ -72,7 +72,10 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
 
     let animationFrame = 0;
 
+    let currentSlug: string | undefined;
     const setActiveHeading = (slug: string) => {
+      if (currentSlug === slug) return;
+      currentSlug = slug;
       const activeHeading = headings.find((heading) => heading.id === slug);
       for (const link of links) {
         const isActive = decodeURIComponent(link.hash.slice(1)) === slug;
@@ -83,9 +86,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
       if (activeHeading) {
         for (const tableOfContents of document.querySelectorAll<HTMLElement>('[data-table-of-contents]')) {
           const current = tableOfContents.querySelector<HTMLElement>('[data-toc-current]');
-          const summary = tableOfContents.querySelector<HTMLElement>('[data-toc-summary]');
           if (current) current.textContent = activeHeading.textContent?.trim() ?? '';
-          if (summary) summary.setAttribute('aria-label', `On This Page: ${activeHeading.textContent?.trim() ?? ''}`);
         }
       }
     };

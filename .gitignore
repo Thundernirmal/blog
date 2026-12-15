@@ -9,3 +9,4 @@ public/pagefind/
 playwright-report/
 test-results/
 blob-report/
+lighthouse-reports/

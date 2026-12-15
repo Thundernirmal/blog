@@ -1,6 +1,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { createGzip } from 'node:zlib';
 
 const root = resolve('dist');
 const port = Number(process.env.PORT ?? 4321);
@@ -13,10 +14,11 @@ const mimeTypes = {
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
   '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.xml': 'application/xml; charset=utf-8',
 };
 
-createServer((request, response) => {
+export const server = createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? '/', `http://${request.headers.host}`).pathname);
   const relativePath = normalize(pathname).replace(/^[/\\]+/, '');
   let filePath = join(root, relativePath);
@@ -35,7 +37,22 @@ createServer((request, response) => {
   }
 
   response.setHeader('Content-Type', mimeTypes[extname(filePath)] ?? 'application/octet-stream');
-  createReadStream(filePath).pipe(response);
-}).listen(port, '127.0.0.1', () => {
+  // Match the production asset cache and negotiate compression for text responses.
+  if (response.statusCode === 200 && pathname.startsWith('/_astro/')) {
+    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  const file = createReadStream(filePath);
+  if (/\.(html|css|js|json|xml|svg)$/.test(filePath)) {
+    response.setHeader('Vary', 'Accept-Encoding');
+    if (/\bgzip\b/.test(request.headers['accept-encoding'] ?? '')) {
+      response.setHeader('Content-Encoding', 'gzip');
+      file.pipe(createGzip()).pipe(response);
+      return;
+    }
+  }
+  file.pipe(response);
+});
+
+if (import.meta.main) server.listen(port, '127.0.0.1', () => {
   console.log(`Serving ${root} at http://127.0.0.1:${port}`);
 });

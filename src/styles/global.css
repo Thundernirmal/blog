@@ -3,10 +3,12 @@
 /* standard.css carries the width axis as well as weight: display type is set slightly condensed. */
 @import "@fontsource-variable/instrument-sans/standard.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
-@import "@pagefind/component-ui/css" layer(pagefind-vendor);
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Scan only UI sources: articles use plain classes styled below, and repo-wide
+   detection would also read scripts, reports and docs. */
+@source "../**/*.{astro,ts,tsx}";
 
 /* Same theme switch as nirmalkatariya.com: data-theme="latte" | "mocha" on <html>,
    set before first paint by the inline script in BaseLayout.astro. */
@@ -342,6 +344,31 @@
     transition: border-color 0.3s ease;
   }
 
+  /* Pending navigation, as on the sister shell site: src/lib/navigation-status.ts marks the header while
+     a page loads and a mauve line runs along its bottom edge, over the reading progress. With reduced
+     motion it stays a static full-width line. */
+  .site-header[data-navigation-pending]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    background: var(--primary);
+    pointer-events: none;
+    transform-origin: left;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-header[data-navigation-pending]::after {
+      animation: navigation-progress 8s ease-out forwards;
+    }
+  }
+
+  @keyframes navigation-progress {
+    from { transform: scaleX(0.15); }
+    15% { transform: scaleX(0.6); }
+    to { transform: scaleX(0.95); }
+  }
+
   /* As on nirmalkatariya.com, the header rule appears once the page scrolls under it. */
   .site-header:not([data-scrolled]) {
     border-bottom-color: transparent;
@@ -490,12 +517,14 @@
     background: var(--primary);
   }
 
+  /* A tapped link turns mauve straight away (aria-busy) while its page loads; the underline stays put. */
+  .site-nav-link[aria-busy="true"],
   .site-nav-link[aria-current="page"] {
     color: var(--primary);
   }
 
   @media (hover: hover) {
-    .site-nav-link:not([aria-current="page"]):hover {
+    .site-nav-link:not([aria-current="page"], [aria-busy="true"]):hover {
       color: var(--foreground);
     }
   }

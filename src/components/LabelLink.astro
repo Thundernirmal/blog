@@ -9,15 +9,17 @@ interface Props {
   href: string;
   icon: LucideIcon;
   external?: boolean;
+  prefetch?: boolean;
   class?: string;
 }
 
-const { href, icon: Icon, external = false, class: className } = Astro.props;
+const { href, icon: Icon, external = false, prefetch = true, class: className } = Astro.props;
 ---
 
 <a
   class:list={['home-cta label', className]}
   href={href}
+  data-astro-prefetch={prefetch ? undefined : 'false'}
   target={external ? '_blank' : undefined}
   rel={external ? 'noopener noreferrer' : undefined}
 >
