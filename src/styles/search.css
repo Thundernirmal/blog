@@ -1,0 +1,7 @@
+@layer properties, theme, base, pagefind-vendor, components, utilities;
+@import "@pagefind/component-ui/css" layer(pagefind-vendor);
+
+/* Reserve the field while the custom element upgrades. */
+pagefind-input:not(:defined) {
+  min-height: var(--pf-input-height);
+}

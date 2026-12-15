@@ -27,6 +27,7 @@ npm run build
 npm run check:external-links
 npm run test:e2e
 npm test
+npm run test:lighthouse
 ```
 
 `npm run dev` builds and copies a local Pagefind index before Astro starts, so search works in development as well as in production. After adding or substantially editing an article during a running development session, refresh the index with `npm run search:sync`.
@@ -34,6 +35,14 @@ npm test
 CI also runs WebKit. To include it locally, install Playwright’s WebKit system dependencies and run `PLAYWRIGHT_ALL_BROWSERS=1 npm test`.
 
 The production build is written to `dist/`. Pagefind runs after Astro and adds its static search index to `dist/pagefind/`. The development copy under `public/pagefind/` is generated, ignored by Git, and removed automatically before every production build to prevent stale files from being deployed.
+
+## Performance checks
+
+Run `npm run build` before `npm run test:lighthouse`. The audit starts its own loopback server with gzip compression and immutable caching for hashed assets. It uses the standard Lighthouse mobile and desktop profiles with Playwright’s Chromium locally or the installed Chrome specified by `CHROME_PATH` in CI. CI runs the same command and uploads the HTML reports from `lighthouse-reports/`.
+
+The seven routes cover Home, Blog, a code-heavy article, Tags, a thin tag archive, About and Search. CI requires a performance score of at least 95 to allow for timing variation and 100 in the other categories. If the first performance score falls below 95, the audit runs twice more and uses the median. Search and the WSL tag archive deliberately use `noindex`, so only the crawlability audit is omitted for those two pages. Local reports exclude CDN latency, Cloudflare response hints and any injected analytics.
+
+Playwright separately delays page and search requests to check immediate feedback, repeated taps, Back, reduced motion and keyboard focus. The build checks limit home to four first-party scripts and verify that the generated Cloudflare Pages preload URLs match the build.
 
 ## Writing an article
 

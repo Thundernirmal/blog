@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import '@/styles/search.css';
 import PageHeader from '@/components/layout/PageHeader.astro';
 
 // Results read like the blog listing's ruled rows: the meta label first, then the title and description.
@@ -20,7 +21,7 @@ const resultTemplate = `<li class="pf-result">
   </PageHeader>
 
   <section id="article-search" class="pagefind-ui grid min-w-0 gap-4" aria-label="Article search">
-    <pagefind-input placeholder="Search articles…" autocomplete="off"></pagefind-input>
+    <pagefind-input debounce="100" placeholder="Search articles…" autocomplete="off"></pagefind-input>
     <pagefind-summary></pagefind-summary>
     <pagefind-results show-images="false" hide-sub-results="true">
       <script type="text/pagefind-template" data-template="result" set:html={resultTemplate} is:inline />
@@ -30,40 +31,39 @@ const resultTemplate = `<li class="pf-result">
   <script>
     import '@pagefind/component-ui';
 
-    type SearchElement = HTMLElement & {
-      inputEl?: HTMLInputElement;
-      focus?: () => void;
-      instance?: { triggerSearch: (term: string) => void };
-    };
-
     const setupSearch = () => {
-      const element = document.querySelector<SearchElement>('pagefind-input');
-      if (!element) return;
+      const field = document.querySelector<HTMLInputElement>('pagefind-input input');
+      if (!field) return;
 
-      customElements.whenDefined('pagefind-input').then(() => {
-        window.setTimeout(() => {
-          const input = element.inputEl;
-          const query = new URLSearchParams(window.location.search).get('q') ?? '';
-          if (input) input.name = 'q';
-          if (input && query) {
-            input.value = query;
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          if (sessionStorage.getItem('focus-search') === 'true') {
-            sessionStorage.removeItem('focus-search');
-            element.focus?.();
-          }
-          input?.addEventListener('input', () => {
-            const url = new URL(window.location.href);
-            const value = input.value.trim();
-            if (value) url.searchParams.set('q', value);
-            else url.searchParams.delete('q');
-            window.history.replaceState({}, '', url);
-          });
-        });
-      });
+      field.name = 'q';
+      const query = new URLSearchParams(location.search).get('q') ?? '';
+      if (query || field.value) {
+        field.value = query;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (field.closest('[data-focus-search]')) field.focus();
     };
 
+    // Pagefind can replace the input when translations load. Delegate to keep URL updates
+    // working across renders, including Clear and Escape which do not emit input events.
+    const syncQuery = () => {
+      const field = document.querySelector<HTMLInputElement>('pagefind-input input');
+      if (!field) return;
+      const url = new URL(location.href);
+      const value = field.value.trim();
+      if (value) url.searchParams.set('q', value);
+      else url.searchParams.delete('q');
+      if (url.href !== location.href) history.replaceState(history.state, '', url);
+    };
+    document.addEventListener('input', (event) => {
+      if (event.target instanceof Element && event.target.matches('pagefind-input input')) syncQuery();
+    });
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('pagefind-input .pf-input-clear')) syncQuery();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && event.target instanceof Element && event.target.matches('pagefind-input input')) syncQuery();
+    });
     document.addEventListener('astro:page-load', setupSearch);
   </script>
 </BaseLayout>
