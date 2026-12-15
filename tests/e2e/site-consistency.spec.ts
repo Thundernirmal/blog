@@ -467,6 +467,21 @@ async function startFrames(page: Page) {
   });
 }
 
+// Enough frames to show the header and line holding still, whatever the browser's paint rate.
+const MIN_FRAMES = 4;
+
+// Headless WebKit can paint a whole view transition in two or three frames under load. Rather than
+// depend on that rate, keep sampling until Astro's transition has finished (it removes
+// data-astro-transition from <html> in both the native and fallback paths) and MIN_FRAMES are in.
+// The extra frames show the settled page, which must pass the same checks.
+async function stopFramesAfterTransition(page: Page): Promise<Frame[]> {
+  await page.waitForFunction((min) => {
+    const store = window as unknown as { __frames: Frame[] };
+    return !document.documentElement.hasAttribute('data-astro-transition') && store.__frames.length >= min;
+  }, MIN_FRAMES);
+  return stopFrames(page);
+}
+
 async function stopFrames(page: Page): Promise<Frame[]> {
   return page.evaluate(() => {
     const store = window as unknown as { __frames: Frame[]; __sampling: boolean };
@@ -489,8 +504,7 @@ async function settledUnderline(page: Page, name: string) {
 
 // Every frame keeps the line inside the header at one fixed height, with no snapshot of its own.
 function expectLineFollowsHeader(frames: Frame[], context: string) {
-  // Headless WebKit paints view transitions at a few frames per second, so only a handful is required.
-  expect(frames.length, context).toBeGreaterThanOrEqual(4);
+  expect(frames.length, context).toBeGreaterThanOrEqual(MIN_FRAMES);
   const offsets = new Set<number>();
   for (const frame of frames) {
     // The sticky header never moves: it sits at the top of the viewport in every frame.
@@ -526,7 +540,7 @@ test('the underline slides horizontally between links within the header', async 
   await startFrames(page);
   await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
   const to = await settledUnderline(page, 'About');
-  const frames = await stopFrames(page);
+  const frames = await stopFramesAfterTransition(page);
   expectLineFollowsHeader(frames, 'desktop slide');
 
   const onNewPage = frames.filter((frame) => frame.path === '/about/' && frame.lines.length === 1);
@@ -566,7 +580,7 @@ test('a tap straight after a deep phone scroll keeps the header and underline lo
   await startFrames(page);
   await header.getByRole('link', { name: 'Tags', exact: true }).click();
   const to = await settledUnderline(page, 'Tags');
-  const frames = await stopFrames(page);
+  const frames = await stopFramesAfterTransition(page);
   expectLineFollowsHeader(frames, 'tap after a deep scroll');
   expect(frames.filter((frame) => frame.path === '/tags/' && frame.lines.length === 0)).toEqual([]);
   expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(to.left, 0), width: expect.closeTo(to.width, 0) });
@@ -586,7 +600,7 @@ test('Back, Forward and quick successive taps keep the header still and the unde
   await page.goBack();
   await expect(page).toHaveURL(/\/tags\/$/);
   const tags = await settledUnderline(page, 'Tags');
-  let frames = await stopFrames(page);
+  let frames = await stopFramesAfterTransition(page);
   expectLineFollowsHeader(frames, 'Back from a deep scroll');
   expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(tags.left, 0), width: expect.closeTo(tags.width, 0) });
 
@@ -594,7 +608,7 @@ test('Back, Forward and quick successive taps keep the header still and the unde
   await page.goForward();
   await expect(page).toHaveURL(/\/blog\/$/);
   const blogAgain = await settledUnderline(page, 'Blog');
-  frames = await stopFrames(page);
+  frames = await stopFramesAfterTransition(page);
   expectLineFollowsHeader(frames, 'Forward');
   expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(blogAgain.left, 0), width: expect.closeTo(blogAgain.width, 0) });
 
@@ -605,7 +619,7 @@ test('Back, Forward and quick successive taps keep the header still and the unde
   await header.getByRole('link', { name: 'Tags', exact: true }).click();
   await expect(page).toHaveURL(/\/tags\/$/);
   const last = await settledUnderline(page, 'Tags');
-  frames = await stopFrames(page);
+  frames = await stopFramesAfterTransition(page);
   expectLineFollowsHeader(frames, 'rapid route changes');
   expect(frames.at(-1)!.lines[0]).toMatchObject({ left: expect.closeTo(last.left, 0), width: expect.closeTo(last.width, 0) });
 
