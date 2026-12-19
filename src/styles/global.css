@@ -55,6 +55,8 @@
   --tone-yellow: color-mix(in oklab, var(--ctp-yellow) 64%, #000);
   --tone-green: color-mix(in oklab, var(--ctp-green) 70%, #000);
   --tone-blue: color-mix(in oklab, var(--ctp-blue) 84%, #000);
+  --tone-pink: color-mix(in oklab, var(--ctp-pink) 68%, #000);
+  --tone-teal: color-mix(in oklab, var(--ctp-teal) 78%, #000);
 
   /* Ink and rules follow nirmalkatariya.com's Latte values. */
   --ink: color-mix(in oklab, var(--ctp-text) 82%, #000);
@@ -67,6 +69,8 @@
   --rule-strong: color-mix(in oklab, var(--ctp-text) 38%, transparent);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 55%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-crust);
+  /* How much of its note's colour a book on the home shelf takes. Pastels turn grey on Mocha's base sooner. */
+  --book-tint: 30%;
   /* Scrollbar thumbs use nirmalkatariya.com's per-flavour surfaces. */
   --scroll-thumb: var(--ctp-overlay0);
   --scroll-thumb-hover: var(--ctp-overlay1);
@@ -112,6 +116,8 @@
     --tone-yellow: var(--ctp-yellow);
     --tone-green: var(--ctp-green);
     --tone-blue: var(--ctp-blue);
+    --tone-pink: var(--ctp-pink);
+    --tone-teal: var(--ctp-teal);
 
     --ink: var(--ctp-text);
     --ink-muted: var(--ctp-subtext0);
@@ -123,6 +129,7 @@
     --rule-strong: var(--ctp-surface1);
     --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
     --terminal-toolbar: var(--ctp-mantle);
+    --book-tint: 20%;
     --scroll-thumb: var(--ctp-surface2);
     --scroll-thumb-hover: var(--ctp-overlay0);
   }
@@ -166,6 +173,8 @@
   --tone-yellow: var(--ctp-yellow);
   --tone-green: var(--ctp-green);
   --tone-blue: var(--ctp-blue);
+  --tone-pink: var(--ctp-pink);
+  --tone-teal: var(--ctp-teal);
 
   --ink: var(--ctp-text);
   --ink-muted: var(--ctp-subtext0);
@@ -177,6 +186,7 @@
   --rule-strong: var(--ctp-surface1);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-mantle);
+  --book-tint: 20%;
   --scroll-thumb: var(--ctp-surface2);
   --scroll-thumb-hover: var(--ctp-overlay0);
 }
@@ -217,6 +227,10 @@
   --status-positive: var(--tone-green);
   /* nirmalkatariya.com is built from square edges and hairline rules. */
   --radius: 0rem;
+  /* The page gutter of nirmalkatariya.com. */
+  --gutter: clamp(1rem, 2.4vw, 2rem);
+  /* The colour of the note in view (see [data-tone]); mauve wherever no note sets one. */
+  --tone: var(--tone-mauve);
 
   /* Motion tokens and easings shared with nirmalkatariya.com. */
   --motion-press: 100ms;
@@ -303,6 +317,8 @@
   samp,
   pre {
     font-family: var(--font-mono);
+    /* JetBrains Mono joins "--" into one long dash. Commands read as they are typed. */
+    font-variant-ligatures: none;
   }
 
   a {
@@ -333,9 +349,78 @@
   }
 
   .content-shell {
-    @apply mx-auto w-full max-w-[1000px] px-4 sm:px-6 lg:px-8;
-    padding-inline-start: max(1rem, env(safe-area-inset-left));
-    padding-inline-end: max(1rem, env(safe-area-inset-right));
+    @apply mx-auto w-full max-w-[1600px];
+    padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  /* Each note has one colour, named in its frontmatter after its own photograph. It is the flavour's own
+     accent, for edges, tints and underlines only: Latte's are too light for text, so words on or near one
+     stay in ink. */
+  [data-tone="pink"] { --tone: var(--ctp-pink); }
+  [data-tone="yellow"] { --tone: var(--ctp-yellow); }
+  [data-tone="peach"] { --tone: var(--ctp-peach); }
+  [data-tone="red"] { --tone: var(--ctp-red); }
+  [data-tone="green"] { --tone: var(--ctp-green); }
+  [data-tone="teal"] { --tone: var(--ctp-teal); }
+  [data-tone="blue"] { --tone: var(--ctp-blue); }
+  [data-tone="mauve"] { --tone: var(--ctp-mauve); }
+
+  /* A full-colour ground. Everything on it reads its colours from tokens, so repointing them recolours
+     the text, links and focus rings. */
+  .tone-ground {
+    --foreground: var(--on-accent);
+    --muted-foreground: var(--on-accent);
+    --primary: var(--on-accent);
+    --ring: var(--on-accent);
+    --input: color-mix(in oklab, var(--on-accent) 55%, transparent);
+    --border: color-mix(in oklab, var(--on-accent) 35%, transparent);
+    --muted: color-mix(in oklab, var(--on-accent) 14%, transparent);
+    background: var(--tone);
+    color: var(--on-accent);
+  }
+
+  /* Carries a section's colour from the centred column to the screen edges: a copy of the box on each side.
+     One spread shadow looks the same, but WebKit then draws a surface many screens wide. */
+  .full-bleed {
+    /* Exactly the margin .content-shell leaves on each side. */
+    --bleed: calc(max(0px, (100vw - 1600px) / 2) + max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right)));
+    --ground: var(--tone);
+    background: var(--ground);
+    box-shadow: calc(-1 * var(--bleed)) 0 var(--ground), var(--bleed) 0 var(--ground);
+  }
+
+  /* Lists and reading pages stop here, so a row's ends stay within one glance on a wide screen. */
+  .reading-width {
+    @apply w-full max-w-[80rem];
+  }
+
+  /* Page titles share the sister sites' compact scale: 34px on a phone to 68px on a desktop. The vw term
+     keeps long names inside a 320px phone at 200% text. */
+  .page-title {
+    font-size: clamp(min(2.125rem, 12vw), 4.7vw, 4.25rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Every section's name at one size, as on the portfolio, so the content can change scale around it. */
+  .section-title {
+    font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  /* An action in words: sentence case over a quiet rule that darkens on hover, as on Shell. */
+  .text-link {
+    @apply inline-flex min-h-11 w-fit items-center gap-2 text-left font-semibold text-foreground underline outline-none focus-visible:ring-3 focus-visible:ring-ring;
+    text-decoration-color: var(--input);
+    text-underline-offset: 0.3em;
+    transition: text-decoration-color var(--motion-hover) ease;
+  }
+
+  .text-link:hover {
+    text-decoration-color: currentColor;
   }
 
   /* Sticky and always in view, on phones as on desktop: it never hides or moves with scrolling. */
@@ -375,14 +460,6 @@
   }
 
   /* Typography roles shared with nirmalkatariya.com. */
-  .label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
   .display {
     font-weight: 500;
     letter-spacing: -0.035em;
@@ -560,68 +637,178 @@
     transform: rotate(-90deg) scale(0.5);
   }
 
-  /* Home page band, after the portfolio's playground: cells split by hairline rules. */
-  .home-band {
-    @apply grid border-y lg:grid-cols-3;
-  }
-
-  .home-cell {
-    @apply flex min-w-0 flex-col gap-4 py-8 wrap-anywhere lg:px-8 lg:py-10;
-  }
-
-  .home-cell:first-child {
-    @apply lg:pl-0;
-  }
-
-  .home-cell:last-child {
-    @apply lg:pr-0;
-  }
-
-  .home-cell + .home-cell {
-    @apply border-t lg:border-t-0 lg:border-l;
-  }
-
-  .home-cta {
-    @apply flex min-h-11 w-fit items-center gap-2 text-foreground outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background;
-  }
-
-  /* Label-link icons name the action (RSS, read, browse, share) and pick up the accent. */
-  .label-icon {
+  .link-icon {
     @apply size-3.5 shrink-0 text-primary;
   }
 
-  /* Older/Newer arrows show direction, so they are the one place a label keeps an arrow. */
+  /* Older/Newer arrows show direction. */
   .post-nav-arrow {
     @apply inline-block size-3.5 shrink-0 transition-transform duration-300 ease-out;
   }
 
-
-  /* Article column grid: the prose column plus the contents rail on large screens. Header, notes and
-     footer use it too (leaving the rail empty), so every block starts on the prose column's edge. */
-  .post-column {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-[minmax(0,720px)_220px] lg:justify-center;
+  /* Layouts inside the page answer to its width in rem, so enlarged text drops to fewer columns instead of
+     squeezing or overflowing the ones a wide window would allow. */
+  #main-content {
+    container: page / inline-size;
   }
 
-  /* Older/Newer: a two-cell ruled band, newer always in the right-hand cell. */
+  /* --- A section folded to one line: its name, a word about it and a chevron --- */
+  .fold > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 1.5rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .fold > summary:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .fold > summary svg {
+    width: 1.25rem;
+    color: var(--muted-foreground);
+    transition: rotate 0.35s var(--ease-out-expo);
+  }
+
+  .fold[open] > summary svg {
+    rotate: 180deg;
+  }
+
+  /* --- Articles --- */
+  /* The title stands on a light tint of the note's colour, with its spine down the edge of the screen. */
+  .note-cover {
+    --ground: color-mix(in oklab, var(--tone) 14%, var(--background));
+    @apply relative grid grid-cols-[minmax(0,1fr)] gap-2;
+    padding-block: 0.25rem clamp(1rem, 2.4vw, 2rem);
+  }
+
+  .note-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(-1 * var(--bleed));
+    width: 0.625rem;
+    background: var(--tone);
+  }
+
+  .note-cover .page-title {
+    width: fit-content;
+    max-width: min(26ch, 100%);
+    font-size: clamp(min(2rem, 12vw), 3.4vw, 3rem);
+  }
+
+  .note-cover-intro {
+    max-width: 45rem;
+    font-size: clamp(1rem, 1.3vw, 1.1875rem);
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. */
+  .post-column {
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  }
+
+  .toc-disclosure > summary {
+    column-gap: 0.75rem;
+  }
+
+  .toc-rail {
+    @apply sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin];
+  }
+
+  @container page (min-width: 59rem) {
+    .post-column {
+      grid-template-columns: 15rem minmax(0, 45rem);
+      align-items: start;
+    }
+
+    .post-column > :not(nav) {
+      grid-column: 2;
+    }
+
+    .toc-rail {
+      display: block;
+    }
+
+    .toc-disclosure {
+      display: none;
+    }
+  }
+
+  @container page (min-width: 74rem) {
+    .post-column {
+      grid-template-columns: 17rem minmax(0, 45rem);
+    }
+  }
+
+  /* The contents rail. The section in view stands out in the note's colour. */
+  .toc-list {
+    @apply relative border-l-4;
+  }
+
+  /* One marker for the whole rail, placed by the script in TableOfContents.astro, so it slides. */
+  .toc-list::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -4px;
+    width: 4px;
+    height: var(--marker-height, 0);
+    background: var(--tone);
+    translate: 0 var(--marker-top, 0);
+    transition: translate 0.45s var(--ease-out-expo), height 0.45s var(--ease-out-expo);
+  }
+
+  .toc-link {
+    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
+    transition: color 0.2s ease;
+  }
+
+  .toc-sub > .toc-link {
+    @apply pl-8;
+  }
+
+  .toc-link[aria-current="location"] {
+    @apply text-foreground;
+  }
+
+  /* Older/Newer: the notes either side, each with its spine on the edge it opens from. */
   .post-nav {
-    @apply grid min-w-0 border-y sm:grid-cols-2;
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2;
   }
 
   .post-nav-cell {
-    /* The ring is offset outside the cell so it clears the text, including the right-aligned Newer title. */
-    @apply grid min-w-0 content-start gap-3 py-6 wrap-anywhere outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:pr-8;
+    --tint: 14%;
+    @apply grid min-w-0 content-start gap-2 border-l-[0.625rem] p-4 wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring;
+    border-color: var(--tone);
+    background: color-mix(in oklab, var(--tone) var(--tint), var(--background));
+    transition: background-color var(--motion-hover) ease;
   }
 
-  .post-nav-cell + .post-nav-cell {
-    @apply border-t sm:border-t-0 sm:border-l;
+  .post-nav-cell:hover {
+    --tint: 22%;
   }
 
-  .post-nav-newer {
-    @apply sm:col-start-2 sm:pl-8 sm:pr-0 sm:text-right;
+  @container page (min-width: 38rem) {
+    .post-nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .post-nav-newer {
+      @apply col-start-2 justify-items-end border-r-[0.625rem] border-l-0 text-right;
+    }
   }
 
   .post-nav-title {
-    @apply text-balance text-xl leading-tight font-medium tracking-[-0.02em] sm:text-2xl;
+    @apply text-balance text-lg leading-tight font-medium tracking-[-0.02em] sm:text-xl;
   }
 
   .post-nav-cell:hover .post-nav-arrow {
@@ -632,13 +819,193 @@
     transform: translateX(3px);
   }
 
-  /* Post lists: one continuous ruled list, a hairline between rows and none doubled. */
+  /* --- Lists: one continuous ruled list, a hairline between rows and none doubled --- */
   .post-list {
-    @apply grid border-t;
+    @apply grid grid-cols-[minmax(0,1fr)] border-t;
   }
 
+  /* On a phone the photograph sits beside the title alone, and everything after takes the full width. */
   .post-row {
-    @apply grid min-w-0 gap-4 border-b py-8 wrap-anywhere sm:py-10;
+    --photo: min(5rem, 26cqi);
+    @apply relative grid min-w-0 gap-x-4 gap-y-2 border-b pt-4 pb-2 wrap-anywhere;
+    grid-template-columns: var(--photo) minmax(0, 1fr);
+  }
+
+  .post-row-text {
+    display: contents;
+  }
+
+  .post-row-text > :not(.post-row-title) {
+    grid-column: 1 / -1;
+  }
+
+  /* As wide as its words, so it keeps its shape on the way to the article's heading. */
+  .post-row-title {
+    @apply w-fit self-center;
+    font-size: clamp(min(1.375rem, 8vw), 1.8vw, 1.625rem);
+    line-height: 1.15;
+  }
+
+  /* The whole row opens the article; its tags stay links of their own above that. */
+  .post-row-title a {
+    @apply outline-none;
+  }
+
+  .post-row-title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .post-row-title a:focus-visible::after {
+    outline: 3px solid var(--ring);
+    outline-offset: -3px;
+  }
+
+  .post-row .tag-list {
+    @apply relative z-1 w-fit;
+  }
+
+  .post-row:hover .post-row-title a {
+    text-decoration: underline;
+    text-decoration-color: var(--tone);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+
+  /* The note's photograph with its spine down the left edge. Pointing at the row pulls the book out a little. */
+  .note-photo {
+    @apply relative block aspect-square min-w-0 self-start overflow-hidden;
+    background: var(--tone);
+  }
+
+  .note-photo img {
+    @apply absolute inset-0 size-full object-cover;
+    clip-path: inset(0 0 0 0.5rem);
+    transition: clip-path 0.45s var(--ease-out-expo), scale 0.7s var(--ease-out-expo);
+  }
+
+  .post-row:hover .note-photo img {
+    clip-path: inset(0 0 0 1rem);
+    scale: 1.03;
+  }
+
+  /* A note without a photograph keeps its spine alone, and its text takes the row. */
+  .post-row:not(:has(> .note-photo)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 1.5rem;
+  }
+
+  .post-row:not(:has(> .note-photo))::before {
+    content: "";
+    position: absolute;
+    inset: 1.25rem auto 1.25rem 0;
+    width: 0.5rem;
+    background: var(--tone);
+  }
+
+  @container page (min-width: 45rem) {
+    .post-row {
+      --photo: 13rem;
+      @apply gap-x-[clamp(1rem,2.4vw,2rem)] py-5;
+    }
+
+    .post-row-text {
+      @apply grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5;
+    }
+
+    .note-photo {
+      @apply aspect-[3/2];
+    }
+  }
+
+  /* --- Tags: an icon and a name, plain text rather than a chip --- */
+  .tag-list {
+    @apply flex flex-wrap gap-x-5;
+  }
+
+  .tag-link {
+    @apply inline-flex min-h-11 max-w-full items-center gap-1.5 text-[0.9375rem] text-foreground underline outline-none wrap-anywhere focus-visible:ring-3 focus-visible:ring-ring;
+    text-decoration-color: var(--input);
+    text-underline-offset: 0.3em;
+    transition: text-decoration-color var(--motion-hover) ease;
+  }
+
+  .tag-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* The tag whose page this is. */
+  .tag-link[aria-current="page"] {
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: 2px;
+  }
+
+  .tag-link svg {
+    @apply size-[15px] shrink-0 text-muted-foreground;
+  }
+
+  /* The tag index: the same links, larger, each with its number of articles. */
+  .tag-index {
+    @apply gap-x-7;
+  }
+
+  .tag-index .tag-link {
+    @apply text-lg;
+  }
+
+  .tag-count {
+    @apply text-[0.9375rem] text-muted-foreground tabular-nums;
+  }
+
+  /* --- Named parts beside their text, as on Shell's setup pages --- */
+  .split-section {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-4 border-t;
+    padding-block: clamp(1.5rem, 3.4vw, 3rem);
+  }
+
+  .statement {
+    font-size: clamp(1.1875rem, 1.7vw, 1.5rem);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+
+  .fact-list {
+    @apply grid gap-3;
+  }
+
+  .fact-list > div {
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-6;
+  }
+
+  .fact-list dt {
+    @apply text-muted-foreground;
+  }
+
+  @container page (min-width: 38rem) {
+    .fact-list > div {
+      grid-template-columns: 8rem minmax(0, 1fr);
+    }
+  }
+
+  @container page (min-width: 59rem) {
+    .split-section {
+      grid-template-columns: 17rem minmax(0, 1fr);
+    }
+  }
+
+  /* The ground a terminal stands on, tinted only where the colour says something. */
+  .field {
+    background: var(--field, var(--surface-accent));
+    padding: clamp(1rem, 2.6vw, 2.5rem) clamp(1rem, 2.6vw, 2.5rem) 0;
+    overflow: hidden;
+  }
+
+  .field .terminal-window {
+    @apply border-0;
+    box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.35);
   }
 
   /* Terminal window, shared with Nirmal's Shell. */
@@ -685,6 +1052,12 @@
 
   .terminal-status-end {
     @apply ml-auto truncate;
+  }
+
+  /* On the home page the footer stands on the raised surface, so it holds its own under the feed section. */
+  .footer-home {
+    --muted-foreground: var(--foreground);
+    background: var(--card);
   }
 
   /* Footer links stay quiet like the portfolio's, but keep an underline so they read as links. */
@@ -755,7 +1128,7 @@
   }
 
   .article-prose {
-    @apply min-w-0 text-base leading-8 text-foreground;
+    @apply min-w-0 text-[1.0625rem] leading-[1.75] text-foreground;
   }
 
   .article-prose > * + * {
@@ -791,7 +1164,7 @@
   }
 
   .article-prose li::marker {
-    color: var(--primary);
+    color: var(--tone);
   }
 
   .article-prose a {
@@ -799,7 +1172,8 @@
   }
 
   .article-prose blockquote {
-    @apply border-l-2 border-primary bg-card px-5 py-4 text-muted-foreground;
+    @apply border-l-4 bg-card px-5 py-4 text-muted-foreground;
+    border-color: var(--tone);
   }
 
   .article-prose :not(pre) > code {
@@ -841,7 +1215,7 @@
   }
 
   .article-prose th {
-    @apply bg-card text-xs font-semibold tracking-[0.14em] whitespace-nowrap uppercase;
+    @apply bg-card font-semibold whitespace-nowrap;
   }
 
   .article-prose .expressive-code {
@@ -867,8 +1241,8 @@
     --pf-error-text: var(--destructive);
     --pf-error-text-secondary: var(--tone-maroon);
     --pf-font: var(--font-body);
-    --pf-input-height: 2.75rem;
-    --pf-input-font-size: 1rem;
+    --pf-input-height: 3.5rem;
+    --pf-input-font-size: 1.125rem;
     --pf-summary-font-size: 0.875rem;
     --pf-result-title-font-size: 1.125rem;
     --pf-result-excerpt-font-size: 1rem;
@@ -902,7 +1276,7 @@
   }
 
   .pagefind-ui .pf-result-card {
-    @apply px-0 py-6 sm:py-8;
+    @apply relative py-6 pr-0 pl-5 sm:py-8 sm:pl-8;
     border: 0;
     border-bottom: 1px solid var(--border);
     border-radius: 0;
@@ -910,8 +1284,17 @@
     box-shadow: none;
   }
 
+  /* The note's spine, as in the article lists. */
+  .pagefind-ui .pf-result-card::before {
+    content: "";
+    position: absolute;
+    inset: 1.5rem auto 1.5rem 0;
+    width: 0.625rem;
+    background: var(--tone);
+  }
+
   .pagefind-ui .pf-result-content {
-    @apply grid gap-3;
+    @apply grid gap-2;
   }
 
   .pagefind-ui .pf-result-title {
@@ -935,17 +1318,22 @@
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    margin: 0;
     line-height: 1.75rem;
     color: var(--muted-foreground);
   }
 
   .pagefind-ui .pf-result-meta {
-    @apply leading-5 text-muted-foreground;
+    @apply text-[0.9375rem] leading-6 text-muted-foreground;
   }
 
-  /* The result count reads as a label, like the listings' meta. */
+  /* Topics to try stand in until there is a query. */
+  #article-search:has(input:not(:placeholder-shown)) + .search-topics {
+    display: none;
+  }
+
   .pagefind-ui .pf-summary {
-    @apply text-xs leading-6 font-semibold tracking-[0.14em] text-muted-foreground uppercase;
+    @apply text-base leading-6 text-muted-foreground;
   }
 
   .pagefind-ui :is(.pf-result-card, .pf-result-content, .pf-result-excerpt, .pf-result-meta),
@@ -1007,17 +1395,82 @@ html.theme-switching::view-transition-new(root) {
   }
 }
 
-@media (min-width: 40rem) {
-  .content-shell {
-    padding-inline-start: max(1.5rem, env(safe-area-inset-left));
-    padding-inline-end: max(1.5rem, env(safe-area-inset-right));
-  }
+/* The cover starts right under the header. Outside the layers, so it wins over the page's own padding. */
+main:has(> article > .note-cover) {
+  padding-top: 0;
 }
 
-@media (min-width: 64rem) {
-  .content-shell {
-    padding-inline-start: max(2rem, env(safe-area-inset-left));
-    padding-inline-end: max(2rem, env(safe-area-inset-right));
+@media (prefers-reduced-motion: no-preference) {
+  /* Folded sections open and close smoothly where the browser can animate to their natural height. */
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+
+  .fold::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 0.4s var(--ease-out-expo),
+      opacity 0.25s ease,
+      content-visibility 0.4s allow-discrete;
+  }
+
+  .fold[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+
+  .fold[data-instant]::details-content {
+    transition: none;
+  }
+
+  /* The note being followed, as marked by src/lib/note-transition.ts: its picture grows into the cover of
+     its article, and its title becomes the heading. */
+  [data-note][data-travels] {
+    view-transition-name: note;
+  }
+
+  [data-note-title][data-travels] {
+    view-transition-name: var(--title-name, note-title);
+  }
+
+  ::view-transition-group(note),
+  ::view-transition-group(note-title) {
+    animation-duration: 0.46s;
+    animation-timing-function: var(--ease-out-expo);
+  }
+
+  ::view-transition-old(note),
+  ::view-transition-new(note) {
+    height: 100%;
+    object-fit: cover;
+    object-position: 0 0;
+  }
+
+  /* Only the outgoing picture: clipping the incoming cover would trim its edge-to-edge ground. */
+  ::view-transition-old(note) {
+    overflow: clip;
+  }
+
+  /* One copy of the title makes the trip. The two pages may wrap it differently, and both at once blur.
+     It fits inside the moving box, so its letters grow without stretching or spilling out. */
+  ::view-transition-new(note-title) {
+    height: 100%;
+    object-fit: contain;
+    object-position: 0 0;
+    animation: none;
+  }
+
+  ::view-transition-old(note-title) {
+    animation: none;
+    opacity: 0;
+  }
+
+  /* With nowhere to go, it leaves with its page. */
+  ::view-transition-old(note-title):only-child {
+    animation: revert-layer;
+    opacity: revert-layer;
   }
 }
 

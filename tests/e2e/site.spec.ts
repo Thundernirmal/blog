@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { buttonVariants } from '../../src/components/ui/button';
+import { MIN_INDEXABLE_TAG_POSTS, POSTS_PER_PAGE } from '../../src/config';
+import { publishedPosts, SHELF_SIZE, tagCounts } from './posts';
 
 const coreRoutes = [
   '/',
@@ -186,24 +188,30 @@ test('SEO metadata keeps utility and thin archive pages out of search', async ({
   await page.goto('/search/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
-  await page.goto('/tags/nokia/');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-
-  await page.goto('/tags/android/');
-  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  const counts = [...tagCounts()];
+  const thin = counts.find(([, count]) => count < MIN_INDEXABLE_TAG_POSTS);
+  const full = counts.find(([, count]) => count >= MIN_INDEXABLE_TAG_POSTS);
+  expect(thin ?? full).toBeDefined();
+  if (thin) {
+    await page.goto(`/tags/${thin[0]}/`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  }
+  if (full) {
+    await page.goto(`/tags/${full[0]}/`);
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  }
 });
 
 test('the about page reflects the current profile and portfolio variants', async ({ page }) => {
   await page.goto('/about/');
 
   await expect(page.getByRole('heading', { name: 'Nirmal Katariya' })).toBeVisible();
-  await expect(page.getByText('Systems engineer in site reliability · B.Tech', { exact: false })).toBeVisible();
+  await expect(page.getByText('I’m a systems engineer in site reliability', { exact: false })).toBeVisible();
   await expect(page.getByText(/Goldman|Capgemini/i)).toHaveCount(0);
   await expect(page.getByText('SRE, SLOs & SLIs, Prometheus, Alertmanager, BigQuery, Linux, and Python')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveAttribute('href', 'https://nirmalkatariya.com');
-  // Ruled cells with label links, not raised cards with filled buttons.
-  await expect(page.locator('.home-band > .home-cell')).toHaveCount(2);
-  await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveClass(/home-cta/);
+  // Named parts beside their text, separated by rules rather than boxed.
+  await expect(page.locator('.split-section')).toHaveCount(2);
   // Off-site links say so: a trailing Lucide ArrowUpRight and a new-tab note for screen readers.
   for (const name of ['Personal Site', 'Retro Site', 'GitHub', 'Medium']) {
     const link = page.locator('main').getByRole('link', { name: `${name} (opens in a new tab)` });
@@ -229,6 +237,8 @@ test('navigation keeps its position between long and short routes', async ({ pag
 });
 
 test('the home header reveals its brand after the hero title scrolls away', async ({ page }) => {
+  // Short enough that the title can leave the screen, however little the page holds.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
   await page.goto('/');
   const brand = page.locator('[data-scroll-brand]');
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
@@ -247,11 +257,11 @@ test('the home header reveals its brand after the hero title scrolls away', asyn
 
 test('content is visible on load and only blocks scrolling in from below get the entrance', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/blog/');
 
   const rows = page.locator('.post-list > .post-row');
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(Math.min(publishedPosts().length, POSTS_PER_PAGE));
   // Nothing on screen when the page appears is animated or faded.
   await expect(rows.first()).toBeVisible();
   expect(await rows.first().evaluate((node) => [getComputedStyle(node).animationName, getComputedStyle(node).opacity])).toEqual(['none', '1']);
@@ -319,7 +329,7 @@ test('mobile article anchors remain visible below the header', async ({ page }) 
   expect(positions.headingTop).toBeGreaterThanOrEqual(positions.headerBottom + 8);
 });
 
-test('tag links are rendered as icon buttons across the site', async ({ page }) => {
+test('tag links carry an icon across the site', async ({ page }) => {
   for (const route of ['/tags/', '/blog/', '/blog/windows-subsystem-for-linux-wsl/']) {
     await page.goto(route);
     const tagLinks = page.locator('a[href^="/tags/"]:not([href="/tags/"])');
@@ -349,7 +359,7 @@ test('internal links use Astro client-side routing', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, { timeout: 15_000 });
   await expect(async () => {
     const navigating = await page.evaluate(() => document.documentElement.hasAttribute('data-astro-transition'));
-    if (!navigating) await page.getByRole('link', { name: 'Read article' }).first().click({ timeout: 2_000 });
+    if (!navigating) await page.locator('.post-row-title a').first().click({ timeout: 2_000 });
     await expect(page).toHaveURL(/\/blog\/[^/]+\/$/, { timeout: 3_000 });
   }).toPass({ timeout: 25_000 });
   await expect(page.locator('article h1')).toBeVisible();
@@ -470,7 +480,6 @@ test('primary mobile controls have touch-friendly targets', async ({ page }) => 
   const controls = [
     page.getByRole('link', { name: 'Home', exact: true }),
     page.locator('a[href^="/tags/"]:not([href="/tags/"])').first(),
-    page.getByRole('link', { name: 'Read article' }).first(),
     page.getByRole('contentinfo').getByRole('link', { name: 'RSS' }),
   ];
 
@@ -511,6 +520,34 @@ test('the table of contents uses the right responsive control', async ({ page })
   }
 });
 
+test('a section chosen from the phone contents list lands just below the header', async ({ page }) => {
+  // With motion on, as the list folding away is what once carried the heading out of view.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const id of ['timeline', 'wsl-1-vs-wsl-2']) {
+      await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+      const disclosure = page.locator('details[data-table-of-contents]');
+      await disclosure.locator('summary').click();
+      const link = disclosure.locator(`a[href="#${id}"]`);
+      await expect(link).toBeVisible();
+      // Wait for the list to finish unfolding, as a reader choosing from it would.
+      await disclosure.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+      await expect(disclosure).not.toHaveAttribute('open');
+      const gap = () => page.evaluate((target) => document.getElementById(target)!.getBoundingClientRect().top
+        - document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom, id);
+      // Settled: in place, and still there once everything has stopped moving.
+      await expect.poll(gap, { message: `${id} at ${width}px` }).toBeLessThanOrEqual(40);
+      await page.waitForTimeout(700);
+      const settled = await gap();
+      expect(settled, `${id} at ${width}px`).toBeGreaterThanOrEqual(8);
+      expect(settled, `${id} at ${width}px`).toBeLessThanOrEqual(40);
+    }
+  }
+});
+
 test('the table of contents highlights the section in view', async ({ page }) => {
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const tableOfContents = (page.viewportSize()?.width ?? 0) < 1024
@@ -526,6 +563,22 @@ test('the table of contents highlights the section in view', async ({ page }) =>
 
   await page.locator('#references').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
   await expect(tableOfContents.locator('a[href="#references"]')).toHaveAttribute('aria-current', 'location');
+});
+
+test('one marker follows the section in view down the contents rail', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1024);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  // How far the marker sits from the current link, top and bottom.
+  const offset = () => page.locator('.toc-list').evaluate((rail) => {
+    const marker = getComputedStyle(rail, '::before');
+    const link = rail.querySelector<HTMLElement>('[aria-current="location"]')!;
+    return [parseFloat(marker.translate.split(' ')[1] ?? '0') - link.offsetTop, parseFloat(marker.height) - link.offsetHeight].map(Math.round);
+  });
+  await expect.poll(offset).toEqual([0, 0]);
+  await page.locator('#references').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('.toc-list a[href="#references"]')).toHaveAttribute('aria-current', 'location');
+  await expect.poll(offset).toEqual([0, 0]);
 });
 
 test('article pages expose complete sharing metadata', async ({ page }) => {
@@ -598,23 +651,297 @@ test('the desktop table of contents does not scroll horizontally', async ({ page
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 });
 
-test('the home page lists the latest writing as a numbered, ruled band', async ({ page }) => {
+test('the home shelf shows the newest articles, each linked under its own title', async ({ page }) => {
   await page.goto('/');
   // The hero ends in the portfolio's mauve period, hidden from the heading's accessible name.
   await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes", exact: true })).toBeVisible();
   await expect(page.locator('#home-page-header h1 [aria-hidden="true"]')).toHaveText('.');
-  const cells = page.locator('.home-band > li');
-  await expect(cells).toHaveCount(3);
-  await expect(cells.first().locator('.label').first()).toHaveText(/^01 \/ /);
-  await expect(cells.nth(2).locator('.label').first()).toHaveText(/^03 \/ /);
-  for (const cell of await cells.all()) {
-    // Each "Read article" link names its post for screen readers.
-    const title = (await cell.getByRole('heading', { level: 3 }).textContent())?.trim() ?? '';
-    const readLink = cell.getByRole('link', { name: /^Read article/ });
-    await expect(readLink).toBeVisible();
-    await expect(readLink).toContainText(title);
+  const posts = publishedPosts();
+  const newest = posts.slice(0, SHELF_SIZE);
+  const notes = page.getByRole('list', { name: 'Latest articles' }).getByRole('link');
+  await expect(notes).toHaveCount(newest.length);
+  for (const [index, { title, date, path }] of newest.entries()) {
+    const note = notes.nth(index);
+    await expect(note).toHaveAttribute('href', path);
+    // The title set along the spine repeats the cover's, so each link is announced once.
+    const name = `${title} ${date} · `.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await expect(note).toHaveAccessibleName(new RegExp(`^${name}\\d+ min read$`));
   }
-  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ })).toHaveAttribute('href', '/blog/');
+  await expect(page.getByRole('link', { name: 'Read the latest' })).toHaveAttribute('href', newest[0]!.path);
+  await expect(page.getByRole('link', { name: `All ${posts.length} articles` })).toHaveAttribute('href', '/blog/');
+});
+
+test('pointing at or tabbing to a spine opens that book and closes the others', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 960);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const books = page.locator('.shelf > li');
+  const count = await books.count();
+  test.skip(count < 3, 'Needs three books');
+  const open = () => books.evaluateAll((items) => items.flatMap((item, index) => (item.getBoundingClientRect().width > 150 ? [index] : [])));
+  const shelf = await page.locator('.shelf').boundingBox();
+  expect(await open()).toEqual([0]);
+
+  await books.nth(2).hover();
+  await expect.poll(open).toEqual([2]);
+  await expect(books.nth(2).locator('.shelf-cover')).toHaveCSS('opacity', '1');
+
+  // The pointer wins over focus, so two are never open at once.
+  await books.nth(1).locator('a').focus();
+  expect(await open()).toEqual([2]);
+  await page.mouse.move(5, 400);
+  await expect.poll(open).toEqual([1]);
+  expect(await page.locator('.shelf').boundingBox(), 'the shelf itself never changes size').toEqual(shelf);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the focus ring on every book reaches 3:1 against the page in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    const notes = page.locator('.shelf-note');
+    for (const note of await notes.all()) {
+      await note.focus();
+      const ring = await note.evaluate((node) => {
+        const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+        const luminance = (color: string) => {
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => {
+            const channel = value / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const style = getComputedStyle(node);
+        const [first, second] = [luminance(style.outlineColor), luminance(getComputedStyle(document.body).backgroundColor)];
+        return { style: style.outlineStyle, width: style.outlineWidth, contrast: (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05) };
+      });
+      expect(ring).toMatchObject({ style: 'solid', width: '3px' });
+      expect(ring.contrast).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+test('phones stack the shelf into a pile with one photograph at most', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 640);
+  await page.goto('/');
+  const books = page.locator('.shelf > li');
+  await expect(books.locator('img:visible')).toHaveCount(await books.first().locator('img').count());
+  let bottom = 0;
+  for (const book of await books.all()) {
+    const box = (await book.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y).toBeGreaterThanOrEqual(bottom);
+    bottom = box.y + box.height;
+  }
+});
+
+test('the folded sections open to links that each reach a heading that exists', async ({ page, request }) => {
+  await page.goto('/');
+  const links = page.locator('.inside dd a');
+  const count = await links.count();
+  test.skip(count === 0, 'No article has sections');
+  await expect(links.first()).toBeHidden();
+  const summary = page.locator('.inside summary');
+  await expect(summary).toContainText(`any of ${count} sections`);
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(links.first()).toBeVisible();
+  const hrefs = await links.evaluateAll((items) => items.map((link) => link.getAttribute('href')!));
+  for (const path of new Set(hrefs.map((href) => href.split('#')[0]!))) {
+    const html = await (await request.get(path)).text();
+    for (const href of hrefs.filter((item) => item.startsWith(`${path}#`))) expect(html, href).toContain(`id="${href.split('#')[1]}"`);
+  }
+});
+
+test('Back returns to the section link that was followed, with the sections still unfolded', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 });
+  await page.goto('/');
+  const sections = page.locator('details.inside');
+  const link = sections.locator('dd a').last();
+  test.skip(await link.count() === 0, 'No article has sections');
+  await sections.locator('summary').click();
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  // The router notes the position once scrolling has settled.
+  await expect.poll(() => page.evaluate(() => Math.abs((history.state?.scrollY ?? -9) - scrollY))).toBeLessThanOrEqual(1);
+  const href = (await link.getAttribute('href'))!;
+
+  // Through the client router, and again after the article was loaded afresh.
+  for (const reload of [false, true]) {
+    await link.click();
+    await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
+    await expect(page.locator('article h1')).toBeVisible();
+    if (reload) await page.reload();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    // The address changes first; the page follows once it is fetched.
+    await expect(sections).toHaveAttribute('open', '', { timeout: 15_000 });
+    await expect(link).toBeInViewport();
+    expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(2);
+  }
+
+  // Folding it again sticks too, and a fresh visit always starts folded.
+  await page.reload();
+  await expect(sections).toHaveAttribute('open', '');
+  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
+  await expect(page).toHaveURL(/\/about\/$/);
+  await page.locator('[data-site-header] a[href="/"]:visible').first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes" })).toBeVisible();
+  await expect(sections).not.toHaveAttribute('open');
+});
+
+test('a tag page shows its own tag first on every article', async ({ page }) => {
+  // The tag furthest down an article's own list is the one a limit would hide.
+  const tag = publishedPosts().map(({ tags }) => tags).sort((first, second) => second.length - first.length)[0]!.at(-1)!;
+  await page.goto(`/tags/${tag}/`);
+  for (const row of await page.locator('.post-row').all()) {
+    const first = row.locator('.tag-link').first();
+    await expect(first).toHaveText(tag);
+    await expect(first).toHaveAttribute('aria-current', 'page');
+    await expect(row.locator('.tag-link[aria-current]')).toHaveCount(1);
+  }
+});
+
+test('phones set an article row across the full width, with only the title beside the photograph', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/blog/');
+  for (const row of (await page.locator('.post-row:has(.note-photo)').all()).slice(0, 4)) {
+    const [whole, photo, title, meta] = await Promise.all(
+      [row, row.locator('.note-photo'), row.locator('.post-row-title'), row.locator('[data-post-meta]')].map(async (part) => (await part.boundingBox())!),
+    );
+    expect(title!.x).toBeGreaterThan(photo!.x + photo!.width);
+    expect(title!.y).toBeLessThan(photo!.y + photo!.height);
+    expect(meta!.y).toBeGreaterThanOrEqual(photo!.y + photo!.height);
+    expect(Math.abs(meta!.x - whole!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(meta!.width - whole!.width)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('an article begins well inside the first phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const { path } of publishedPosts().slice(0, 4)) {
+    await page.goto(path);
+    expect((await page.locator('.article-prose').boundingBox())!.y, path).toBeLessThan(540);
+  }
+});
+
+test('only the note being followed travels, with one copy of its title', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Reads the view transition through its pseudo-elements');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const watch = () => page.evaluate(() => {
+    const state = window as Window & { groups?: string[] };
+    state.groups = undefined;
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update: () => void) => {
+      const transition = start(update);
+      void transition.ready.then(() => {
+        const pseudos = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? '');
+        state.groups = [...new Set(pseudos.filter((name) => /^::view-transition-group\(note/.test(name)))].sort();
+      });
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  const groups = () => page.evaluate(() => (window as Window & { groups?: string[] }).groups);
+  const both = ['::view-transition-group(note)', '::view-transition-group(note-title)'];
+
+  await page.goto('/blog/');
+  await watch();
+  await page.locator('.post-row-title a').first().click();
+  await expect.poll(groups).toEqual(both);
+  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/);
+
+  // Leaving for a page that has nothing to do with the note carries nothing along.
+  await page.goto('/blog/');
+  await watch();
+  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
+  await expect.poll(groups).toEqual([]);
+});
+
+test('the home page offers a few topics and the way to all of them', async ({ page }) => {
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Browse by topic' });
+  const counts = tagCounts();
+  await expect(section.locator('.tag-link')).toHaveCount(Math.min(counts.size, 8));
+  await expect(section.getByRole('link', { name: `All ${counts.size} tags` })).toHaveAttribute('href', '/tags/');
+});
+
+test('the feed strip copies the address, or selects the same one when the clipboard refuses', async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = window as Window & { copied?: string; refuse?: boolean };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (value: string) => { if (state.refuse) throw new DOMException('Denied', 'NotAllowedError'); state.copied = value; } },
+    });
+  });
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'RSS feed' });
+  const copy = section.getByRole('button', { name: /feed address$/ });
+  await copy.click();
+  await expect(copy).toContainText('Copied');
+  await expect(section.getByRole('status')).toHaveText('Feed address copied.');
+  const copied = await page.evaluate(() => (window as Window & { copied?: string }).copied);
+  expect(copied).toBe('https://blog.nirmalkatariya.com/rss.xml');
+  await page.evaluate(() => { (window as Window & { refuse?: boolean }).refuse = true; });
+  await copy.click();
+  await expect(copy).toContainText('Selected');
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe(copied);
+});
+
+test('a note keeps its colour from the shelf to its article', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const colors = await page.locator('.shelf-note').evaluateAll((notes) => notes.map((note) => [note.getAttribute('href')!, getComputedStyle(note, '::before').backgroundColor] as const));
+    for (const [index, [href, color]] of colors.entries()) {
+      // Neighbours never share a colour, so two books always read as two.
+      if (index > 0) expect(color, href).not.toBe(colors[index - 1]![1]);
+      await page.goto(href);
+      const cover = await page.locator('.note-cover').evaluate((node) => ({ spine: getComputedStyle(node, '::before').backgroundColor, ground: getComputedStyle(node).backgroundColor }));
+      expect(cover.spine, href).toBe(color);
+      // Behind the title the colour is only a tint.
+      expect(cover.ground, href).not.toBe(color);
+    }
+  }
+});
+
+test('the article cover meets the header and both screen edges', async ({ page }) => {
+  await page.goto('/blog/guide-to-computer-storage/');
+  const [header, cover] = [await page.locator('[data-site-header]').boundingBox(), await page.locator('.note-cover').boundingBox()];
+  expect(Math.abs(cover!.y - (header!.y + header!.height))).toBeLessThanOrEqual(1);
+  // The ground reaches the edges through the copies on each side, without widening the page.
+  const reach = await page.locator('.note-cover').evaluate((node) => ({
+    gap: node.getBoundingClientRect().left,
+    copies: getComputedStyle(node).boxShadow.match(/-?[\d.]+px 0px 0px 0px/g)?.map((shadow) => Math.abs(parseFloat(shadow))) ?? [],
+  }));
+  expect(reach.copies).toHaveLength(2);
+  for (const copy of reach.copies) expect(copy).toBeGreaterThanOrEqual(reach.gap - 1);
+});
+
+test('the search page offers topics until there is a query', async ({ page }) => {
+  await page.goto('/search/');
+  const topics = page.getByRole('region', { name: 'Or pick a topic' });
+  const field = page.locator('pagefind-input input');
+  await expect(topics).toBeVisible();
+  await field.fill('WSL');
+  await expect(topics).toBeHidden();
+  await field.fill('');
+  await expect(topics).toBeVisible();
+});
+
+test('the tag index names each tag once, with how many articles carry it', async ({ page }) => {
+  await page.goto('/tags/');
+  const tags = page.locator('.tag-index .tag-link');
+  const expected = [...tagCounts()].map(([tag, count]) => `${tag} ${count} ${count === 1 ? 'article' : 'articles'}`);
+  const names = await tags.evaluateAll((links) => links.map((link) => [...link.querySelectorAll(':scope > span')].map((part) => part.textContent!.trim()).join(' ')));
+  expect(names.sort()).toEqual(expected.sort());
+  // A compact index: the article titles stay on each tag's own page.
+  await expect(page.locator('main a[href^="/blog/"]')).toHaveCount(0);
 });
 
 test('the nav shows no shortcut key-cap with a mouse or touch', async ({ browser }) => {
@@ -686,18 +1013,22 @@ test('focus rings reach 3:1 contrast against the Latte page', async ({ page }) =
   expect(shadow).toMatch(/(oklab|rgb)\([^)/,]*( [^)/,]*)*\) 0px 0px 0px 3px/);
 });
 
-test('enlarged text on phones wraps instead of overflowing', async ({ page }) => {
-  for (const width of [320, 375]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const route of ['/', '/blog/', '/tags/', '/tags/guides-and-tutorials/', '/blog/windows-subsystem-for-linux-wsl/', '/404.html']) {
-      await page.goto(route);
-      // Approximates a 200% browser text size.
-      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-      const dimensions = await page.evaluate(() => ({
+test('enlarged text wraps instead of overflowing, on phones and desktops alike', async ({ page }) => {
+  for (const route of ['/', '/blog/', '/tags/', '/tags/guides-and-tutorials/', '/about/', '/blog/windows-subsystem-for-linux-wsl/', '/404.html']) {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(route);
+    // Approximates a 200% browser text size.
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const width of [320, 375, 640, 768, 960, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const { documentWidth, viewportWidth, cover } = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
         viewportWidth: document.documentElement.clientWidth,
+        cover: document.querySelector('.shelf > li:first-child')?.getBoundingClientRect().width,
       }));
-      expect(dimensions.documentWidth, `${route} at ${width}px with 200% text`).toBeLessThanOrEqual(dimensions.viewportWidth);
+      expect(documentWidth, `${route} at ${width}px with 200% text`).toBeLessThanOrEqual(viewportWidth);
+      // The open book keeps room for its title rather than giving way to the spines.
+      if (cover !== undefined) expect(cover, `open book at ${width}px with 200% text`).toBeGreaterThanOrEqual(Math.min(width - 80, 400));
     }
   }
 });
@@ -719,64 +1050,74 @@ test('contents links land headings just below the header, offset once', async ({
   expect(gap).toBeLessThanOrEqual(32);
 });
 
-test('article header, notes, prose and footer share one left edge', async ({ page }) => {
+test('article notes, prose and footer share one left edge', async ({ page }) => {
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const edges = await page.evaluate(() =>
-    ['article h1', '[data-slot="alert"]', '.article-prose', 'nav[aria-label="Article navigation"]'].map(
+    ['[data-slot="alert"]', '.article-prose', 'nav[aria-label="Article navigation"]'].map(
       (selector) => Math.round(document.querySelector(selector)!.getBoundingClientRect().left),
     ),
   );
   expect(new Set(edges).size, `left edges ${edges.join(', ')}`).toBe(1);
 });
 
-test('older and newer articles sit in a ruled two-cell band', async ({ page }) => {
-  // The band slides in on load; measure it at rest.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('older and newer articles sit side by side in their own colours', async ({ page }) => {
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const band = page.getByRole('navigation', { name: 'Article navigation' });
   const older = band.getByRole('link', { name: /^Older/ });
   const newer = band.getByRole('link', { name: /^Newer/ });
   await expect(older).toBeVisible();
   await expect(newer).toBeVisible();
-  expect(await band.evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe('1px');
+  const ground = (link: typeof older) => link.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(await ground(older)).not.toBe(await ground(newer));
   if ((page.viewportSize()?.width ?? 0) >= 640) {
     const [olderBox, newerBox] = [await older.boundingBox(), await newer.boundingBox()];
     expect(newerBox!.x).toBeGreaterThan(olderBox!.x);
     expect(Math.abs(newerBox!.y - olderBox!.y)).toBeLessThan(2);
   }
-  await expect(page.getByRole('button', { name: 'Share Article' })).toHaveClass(/home-cta/);
 });
 
-test('blog lists are one continuous ruled list with label meta', async ({ page }) => {
+test('blog lists are one continuous ruled list, and a whole row opens its article', async ({ page }) => {
   // Rows slide in on load; measure them at rest.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const route of ['/blog/', '/tags/android/']) {
+  const shared = [...tagCounts()].find(([, count]) => count > 1);
+  for (const route of ['/blog/', ...(shared ? [`/tags/${shared[0]}/`] : [])]) {
     await page.goto(route);
     const rows = page.locator('.post-list > .post-row');
     expect(await rows.count(), route).toBeGreaterThan(1);
     // Rows touch: each starts where the previous ends, so rules are never doubled.
     const [first, second] = [await rows.nth(0).boundingBox(), await rows.nth(1).boundingBox()];
     expect(Math.abs(second!.y - (first!.y + first!.height)), route).toBeLessThan(1);
-    await expect(rows.first().locator('.label').first()).toHaveText(/^[A-Z][a-z]+ \d{1,2}, \d{4} · \d+ min/);
+    await expect(rows.first().locator('[data-post-meta]')).toHaveText(/^[A-Z][a-z]+ \d{1,2}, \d{4} · \d+ min/);
   }
+  // Tags sit above the row's link, so they still go to their own page.
+  await page.goto('/blog/');
+  await page.locator('.post-row').first().locator('.tag-link').first().click();
+  await expect(page).toHaveURL(/\/tags\/[^/]+\/$/);
+  await page.goto('/blog/');
+  const photo = (await page.locator('.post-row .note-photo').first().boundingBox())!;
+  await page.mouse.click(photo.x + photo.width / 2, photo.y + photo.height / 2);
+  await expect(page).toHaveURL(/\/blog\/[^/]+\/$/);
 });
 
-test('label links lead with an icon for their purpose, not a generic arrow', async ({ page }) => {
-  await page.goto('/');
-  const rss = page.getByRole('link', { name: 'RSS Feed', exact: true });
-  await expect(rss.locator('svg.lucide-rss')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: /^View All \d+ Articles$/ }).locator('svg.lucide-notebook-pen')).toHaveCount(1);
-  await expect(page.locator('.home-band').getByRole('link', { name: /^Read article/ }).first().locator('svg.lucide-book-open')).toHaveCount(1);
-  // No label link falls back to a bare arrow glyph.
-  for (const route of ['/', '/blog/', '/blog/windows-subsystem-for-linux-wsl/']) {
-    await page.goto(route);
-    expect(await page.locator('main .home-cta').evaluateAll((links) => links.filter((link) => /[←→↗]/.test(link.textContent ?? '')).length), route).toBe(0);
-  }
+test('a row without a photograph leads with its spine and leaves no gap', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/');
+  const row = page.locator('.post-row').first();
+  // Every current post has a photograph, so drop one, as a post without `heroImage` renders.
+  await row.locator('.note-photo').evaluateAll((photos) => photos.forEach((photo) => photo.remove()));
+  const [rowBox, titleBox, metaBox] = [await row.boundingBox(), await row.locator('.post-row-title').boundingBox(), await row.locator('[data-post-meta]').boundingBox()];
+  expect(titleBox!.x - rowBox!.x).toBeLessThanOrEqual(48);
+  expect(metaBox!.x).toBe(titleBox!.x);
+  expect(rowBox!.x + rowBox!.width - (metaBox!.x + metaBox!.width)).toBeLessThanOrEqual(1);
+  const spine = await row.evaluate((node) => ({ width: getComputedStyle(node, '::before').width, color: getComputedStyle(node, '::before').backgroundColor }));
+  expect(spine.width).toBe('8px');
+  expect(spine.color).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('a listing\'s "Updated" date never splits across lines', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto('/blog/');
+  // One of the updated article's own tags, as the blog's first page moves on.
+  await page.goto('/tags/oneplus/');
   const updated = page.locator('.post-row [data-updated]').first();
   await expect(updated).toBeVisible();
   // Every fragment (the text and its <time>) sits on the same line.
@@ -784,42 +1125,27 @@ test('a listing\'s "Updated" date never splits across lines', async ({ page }) =
   expect(tops).toHaveLength(1);
 });
 
-test('article headers use the same uppercase meta label as the listings', async ({ page }) => {
+test('article headers use the same meta line as the listings', async ({ page }) => {
   await page.goto('/blog/features-that-are-nice-to-have-e1-mobile-madness/');
   const meta = page.locator('article header [data-post-meta]');
   await expect(meta).toHaveText(/^May 15, 2020 · \d+ min read · Updated February 11, 2022$/);
-  await expect(meta).toHaveClass(/label/);
-  await expect(meta.locator('svg')).toHaveCount(0);
-  await page.goto('/blog/');
-  await expect(page.locator('.post-row [data-post-meta]').first()).toHaveClass(/label/);
+  const text = await meta.textContent();
+  await page.goto('/tags/oneplus/');
+  await expect(page.locator('.post-row', { hasText: 'E1 Mobile Madness' }).locator('[data-post-meta]')).toHaveText(text!.trim().replace(/\s+/g, ' '));
 });
 
-test('search results are ruled rows led by a meta label', async ({ page }) => {
+test('search results are ruled rows led by the spine of their note', async ({ page }) => {
   await page.goto('/search/?q=WSL');
-  const card = page.locator('pagefind-results .pf-result-card').first();
-  await expect(card).toContainText('Windows Subsystem for Linux');
+  const card = page.locator('pagefind-results .pf-result-card').filter({ hasText: 'Windows Subsystem for Linux' }).first();
+  await expect(card).toBeVisible();
   const styles = await card.evaluate((node) => {
     const style = getComputedStyle(node);
     return { background: style.backgroundColor, bottom: style.borderBottomWidth, top: style.borderTopWidth, shadow: style.boxShadow };
   });
   expect(styles).toEqual({ background: 'rgba(0, 0, 0, 0)', bottom: '1px', top: '0px', shadow: 'none' });
-  // The meta label comes before the title, as in the blog listing.
-  const firstLine = card.locator('.pf-result-content > :first-child');
-  await expect(firstLine).toHaveClass(/pf-result-meta/);
-  await expect(firstLine).toHaveClass(/label/);
-});
-
-test('terminal-style eyebrows are lowercase mono like the header brand', async ({ page }) => {
-  for (const [route, text] of [['/', '~/notes'], ['/about/', 'nirmal@Tiger']] as const) {
-    await page.goto(route);
-    const eyebrow = page.locator('main header > p').first();
-    await expect(eyebrow).toHaveText(text);
-    const style = await eyebrow.evaluate((node) => ({ font: getComputedStyle(node).fontFamily, transform: getComputedStyle(node).textTransform }));
-    expect(style.font, route).toContain('JetBrains Mono');
-    expect(style.transform, route).toBe('none');
-  }
-  await page.goto('/blog/');
-  await expect(page.locator('main header > p').first()).toHaveClass(/label/);
+  const spine = await card.evaluate((node) => getComputedStyle(node, '::before').backgroundColor);
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  expect(await page.locator('.note-cover').evaluate((node) => getComputedStyle(node, '::before').backgroundColor)).toBe(spine);
 });
 
 test('core routes have no browser console errors', async ({ page }) => {

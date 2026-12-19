@@ -1,8 +1,7 @@
 ---
-import { Code2Icon, GlobeIcon, MonitorIcon, NewspaperIcon, RssIcon } from 'lucide-react';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/layout/PageHeader.astro';
-import LabelLink from '@/components/LabelLink.astro';
+import TextLink from '@/components/TextLink.astro';
 import { SITE } from '@/config';
 ---
 
@@ -11,47 +10,38 @@ import { SITE } from '@/config';
   description={`Meet ${SITE.author}, a systems engineer, Linux enthusiast, and the author of ${SITE.name}.`}
   canonicalPath="/about/"
 >
-  <PageHeader title="About" eyebrow="nirmal@Tiger" eyebrowMono>
+  <PageHeader title="About">
     <p>The person behind the notes, the systems behind the work, and the hardware rabbit holes along the way.</p>
   </PageHeader>
 
-  {/* Two cells of the portfolio's ruled band instead of raised cards, each ending in label links. */}
-  <div class="home-band lg:grid-cols-2" data-reveal-list>
-    <section class="home-cell" aria-labelledby="about-author">
-      <p class="label text-muted-foreground"><span class="font-mono text-primary">01</span> / Author</p>
-      <h2 id="about-author" class="display text-4xl sm:text-5xl">Nirmal Katariya</h2>
-      <p class="text-muted-foreground">Systems engineer in site reliability · B.Tech in Computer Science, IIT Jodhpur</p>
-      <p class="leading-7 text-muted-foreground">I’m a systems engineer in site reliability, supporting production infrastructure for straight-through processing applications. I build the tooling that keeps it healthy: SLOs, Prometheus, Alertmanager and BigQuery.</p>
-      <dl class="grid gap-4 leading-7 text-muted-foreground">
-        <div class="grid gap-1">
-          <dt class="label text-foreground">Expertise</dt>
-          <dd>SRE, SLOs &amp; SLIs, Prometheus, Alertmanager, BigQuery, Linux, and Python</dd>
+  {/* Each part's name stands beside its text, as on Shell's setup pages. */}
+  <div>
+    <section class="split-section" aria-labelledby="about-author">
+      <h2 id="about-author" class="section-title">Nirmal Katariya</h2>
+      <div class="grid max-w-[60rem] grid-cols-[minmax(0,1fr)] gap-6">
+        <p class="statement">I’m a systems engineer in site reliability, supporting production infrastructure for straight-through processing applications. I build the tooling that keeps it healthy.</p>
+        <dl class="fact-list">
+          <div><dt>Expertise</dt><dd>SRE, SLOs &amp; SLIs, Prometheus, Alertmanager, BigQuery, Linux, and Python</dd></div>
+          <div><dt>Currently</dt><dd>Production support and SRE development</dd></div>
+          <div><dt>Education</dt><dd>B.Tech in Computer Science from IIT Jodhpur</dd></div>
+        </dl>
+        <div class="flex flex-wrap gap-x-6">
+          <TextLink href={SITE.authorUrl} external>Personal Site</TextLink>
+          <TextLink href={SITE.retroUrl} external>Retro Site</TextLink>
         </div>
-        <div class="grid gap-1">
-          <dt class="label text-foreground">Currently</dt>
-          <dd>Production support and SRE development.</dd>
-        </div>
-        <div class="grid gap-1">
-          <dt class="label text-foreground">Education</dt>
-          <dd>B.Tech in Computer Science from IIT Jodhpur</dd>
-        </div>
-      </dl>
-      <div class="mt-auto flex flex-wrap gap-x-6">
-        <LabelLink href={SITE.authorUrl} icon={GlobeIcon} external>Personal Site</LabelLink>
-        <LabelLink href={SITE.retroUrl} icon={MonitorIcon} external>Retro Site</LabelLink>
       </div>
     </section>
 
-    <section class="home-cell" aria-labelledby="about-notes">
-      <p class="label text-muted-foreground"><span class="font-mono text-primary">02</span> / Blog</p>
-      <h2 id="about-notes" class="display text-4xl sm:text-5xl">Nirmal’s Notes</h2>
-      <p class="text-muted-foreground">Practical writing about software, hardware, Linux, and the tools in between.</p>
-      <p class="leading-7 text-muted-foreground">This is where I keep useful tools, explored systems, and technical ideas that deserve more room than a terminal scrollback.</p>
-      <p class="leading-7 text-muted-foreground">The blog shares the personal sites’ love of Linux, hardware, and terminal-inspired design, built with Astro, Catppuccin Latte and Mocha, and as little client JavaScript as possible.</p>
-      <div class="mt-auto flex flex-wrap gap-x-6">
-        <LabelLink href="/rss.xml" icon={RssIcon}>RSS Feed</LabelLink>
-        <LabelLink href={SITE.githubUrl} icon={Code2Icon} external>GitHub</LabelLink>
-        <LabelLink href={SITE.mediumUrl} icon={NewspaperIcon} external>Medium</LabelLink>
+    <section class="split-section" aria-labelledby="about-notes">
+      <h2 id="about-notes" class="section-title">Nirmal’s Notes</h2>
+      <div class="grid max-w-[60rem] grid-cols-[minmax(0,1fr)] gap-6">
+        <p class="statement">This is where I keep useful tools, explored systems, and technical ideas that deserve more room than a terminal scrollback.</p>
+        <p class="max-w-[45rem] leading-7 text-muted-foreground">The blog shares the personal sites’ love of Linux, hardware, and terminal-inspired design, built with Astro, Catppuccin Latte and Mocha, and as little client JavaScript as possible.</p>
+        <div class="flex flex-wrap gap-x-6">
+          <TextLink href="/rss.xml">RSS Feed</TextLink>
+          <TextLink href={SITE.githubUrl} external>GitHub</TextLink>
+          <TextLink href={SITE.mediumUrl} external>Medium</TextLink>
+        </div>
       </div>
     </section>
   </div>

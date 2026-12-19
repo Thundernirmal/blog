@@ -1,22 +1,15 @@
 ---
 interface Props {
-  id?: string;
   title: string;
-  eyebrow?: string;
-  /** Set a terminal-style eyebrow ("~/notes", "nirmal@Tiger") in lowercase mono, like the header's "~/notes" brand. */
-  eyebrowMono?: boolean;
-  hero?: boolean;
 }
 
-const { id, title, eyebrow, eyebrowMono = false, hero = false } = Astro.props;
+const { title } = Astro.props;
 ---
 
-<header id={id} class="grid max-w-3xl gap-4 sm:gap-5">
-  {eyebrow && <p class:list={[eyebrowMono ? 'font-mono text-sm font-medium' : 'label', 'text-primary']} translate={eyebrowMono ? 'no' : undefined}>{eyebrow}</p>}
-  <h1 class:list={['display text-balance wrap-anywhere text-foreground', hero ? 'text-[clamp(3rem,10vw,5.5rem)]' : 'text-[2.75rem] sm:text-6xl']}>
-    {title}{hero && <span class="text-primary" aria-hidden="true">.</span>}
-  </h1>
-  <div class="text-pretty text-base leading-7 text-muted-foreground sm:text-lg">
+{/* The title with its introduction right under it, at the sister sites' page-title scale. */}
+<header class="grid grid-cols-[minmax(0,1fr)] gap-2 sm:gap-3">
+  <h1 class="display page-title text-balance text-foreground">{title}</h1>
+  <div class="max-w-[44rem] text-pretty text-base leading-6 text-muted-foreground sm:text-lg sm:leading-7">
     <slot />
   </div>
 </header>

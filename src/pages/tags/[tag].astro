@@ -28,10 +28,10 @@ const isIndexable = posts.length >= MIN_INDEXABLE_TAG_POSTS;
   canonicalPath={`/tags/${encodeURIComponent(tag)}/`}
   noindex={!isIndexable}
 >
-  <PageHeader title={tag} eyebrow={`${posts.length} ${posts.length === 1 ? 'article' : 'articles'}`}>
-    <p>Writing filed under <span class="font-medium text-primary">{tag}</span>.</p>
+  <PageHeader title={tag}>
+    <p>{posts.length} {posts.length === 1 ? 'article' : 'articles'} filed under <span class="font-medium text-primary">{tag}</span>. <a class="underline decoration-input underline-offset-[0.3em] hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none" href="/tags/">See all tags</a></p>
   </PageHeader>
-  <div class="post-list" data-reveal-list>
-    {posts.map((post) => <PostCard post={post} />)}
+  <div class="post-list reading-width" data-reveal-list>
+    {posts.map((post, index) => <PostCard post={post} priority={index === 0} tag={tag} />)}
   </div>
 </BaseLayout>
