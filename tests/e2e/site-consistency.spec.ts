@@ -591,7 +591,7 @@ test('Back, Forward and quick successive taps keep the header still and the unde
   await page.goto('/tags/');
   await page.locator('[data-site-header]').getByRole('link', { name: 'Blog', exact: true }).click();
   await expect(page).toHaveURL(/\/blog\/$/);
-  await page.getByRole('link', { name: /^Read article/ }).first().click();
+  await page.locator('.post-row-title a').first().click();
   await expect(page.locator('article h1')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
@@ -764,7 +764,8 @@ test('the footer keeps its credit together and Source, Medium and RSS on one row
       const footer = page.getByRole('contentinfo');
       const centre = async (name: string) => {
         const linkBox = await box(footer.getByRole('link', { name, exact: true }));
-        expect(linkBox.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(44);
+        // Firefox reports 43.99988 where rows above end on a fraction of a pixel.
+        expect(linkBox.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(43.99);
         return Math.round(linkBox.y + linkBox.height / 2);
       };
       const [source, medium, rss] = [await centre('Source'), await centre('Medium'), await centre('RSS')];

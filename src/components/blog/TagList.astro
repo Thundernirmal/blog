@@ -1,21 +1,15 @@
 ---
-import TagButton from '@/components/blog/TagButton.astro';
+import TagLink from '@/components/blog/TagLink.astro';
 
 interface Props {
   tags: string[];
-  limit?: number;
 }
 
-const { tags, limit } = Astro.props;
-const visibleTags = typeof limit === 'number' ? tags.slice(0, limit) : tags;
+const { tags } = Astro.props;
 ---
 
-{visibleTags.length > 0 && (
-  <ul class="flex flex-wrap gap-2" aria-label="Tags">
-    {visibleTags.map((tag) => (
-      <li class="max-w-full">
-        <TagButton tag={tag} />
-      </li>
-    ))}
+{tags.length > 0 && (
+  <ul class="tag-list" aria-label="Tags">
+    {tags.map((tag) => <li class="max-w-full"><TagLink tag={tag} /></li>)}
   </ul>
 )}

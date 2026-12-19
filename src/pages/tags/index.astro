@@ -2,26 +2,31 @@
 import { TagsIcon } from 'lucide-react';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/layout/PageHeader.astro';
-import TagButton from '@/components/blog/TagButton.astro';
+import TagLink from '@/components/blog/TagLink.astro';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { getPublishedPosts, getTagCounts } from '@/lib/content';
+import { getPostUrl, getPublishedPosts, getTagCounts } from '@/lib/content';
 
 const posts = await getPublishedPosts();
 const tags = getTagCounts(posts);
 ---
 
 <BaseLayout title="Tags" description="Browse articles by topic." canonicalPath="/tags/">
-  <PageHeader title="Tags" eyebrow={`${tags.length} ${tags.length === 1 ? 'topic' : 'topics'}`}>
-    <p>Browse the archive by subject.</p>
+  <PageHeader title="Tags">
+    <p>Browse the archive by subject: {tags.length} {tags.length === 1 ? 'topic' : 'topics'} across {posts.length} {posts.length === 1 ? 'article' : 'articles'}.</p>
   </PageHeader>
   {tags.length > 0 ? (
-    <ul class="flex flex-wrap gap-3" data-reveal-list>
-      {tags.map(({ tag, count }) => (
-        <li class="max-w-full">
-          <TagButton tag={tag} count={count} prominent />
-        </li>
+    <dl class="topic-index reading-width">
+      {tags.map(({ tag }) => (
+        <div>
+          <dt><TagLink tag={tag} /></dt>
+          <dd>
+            {posts.filter((post) => post.data.tags.includes(tag)).map((post) => (
+              <a class="note-link" data-tone={post.data.tone} href={getPostUrl(post)}>{post.data.title}</a>
+            ))}
+          </dd>
+        </div>
       ))}
-    </ul>
+    </dl>
   ) : (
     <Empty className="border">
       <EmptyHeader>

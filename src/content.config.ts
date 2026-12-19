@@ -17,6 +17,8 @@ const blog = defineCollection({
           .array(z.string().min(1))
           .default([])
           .transform((tags) => [...new Set(tags.map((tag) => tag.trim().toLowerCase()))]),
+        // The note's colour: its spine on the home page and the ground of its title. Pick it from the photograph.
+        tone: z.enum(['mauve', 'pink', 'red', 'peach', 'yellow', 'green', 'teal', 'blue']).default('mauve'),
         heroImage: image().optional(),
         heroAlt: z.string().optional(),
         originalUrl: z.url().optional(),

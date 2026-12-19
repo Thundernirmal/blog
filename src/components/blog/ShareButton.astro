@@ -12,13 +12,13 @@ const { title, text } = Astro.props;
 <div class="inline-flex items-center gap-2" data-share-control>
   <button
     type="button"
-    class="home-cta label wrap-anywhere"
+    class="text-link wrap-anywhere"
     data-share-button
     data-share-title={title}
     data-share-text={text}
   >
-    <Share2Icon className="label-icon" aria-hidden="true" data-share-icon />
-    <CheckIcon className="label-icon hidden" aria-hidden="true" data-copied-icon />
+    <Share2Icon className="link-icon" aria-hidden="true" data-share-icon />
+    <CheckIcon className="link-icon hidden" aria-hidden="true" data-copied-icon />
     <span data-share-label>Share Article</span>
   </button>
   <span class="sr-only" aria-live="polite" data-share-status></span>
@@ -27,7 +27,7 @@ const { title, text } = Astro.props;
     <form method="dialog" class="grid gap-4">
       <p id="share-dialog-title" class="text-pretty">Clipboard unavailable. Copy this article link manually.</p>
       <input class="share-dialog-input" type="url" readonly aria-label="Article link" data-share-url />
-      <button class="home-cta label justify-self-end" type="submit">Close</button>
+      <button class="text-link justify-self-end" type="submit">Close</button>
     </form>
   </dialog>
 </div>

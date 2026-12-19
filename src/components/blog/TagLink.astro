@@ -15,15 +15,12 @@ import {
   TerminalIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
 
 interface Props {
   tag: string;
-  count?: number;
-  prominent?: boolean;
 }
 
-const { tag, count, prominent = false } = Astro.props;
+const { tag } = Astro.props;
 const tagIcons: Record<string, LucideIcon> = {
   android: BotIcon,
   bitcoin: BitcoinIcon,
@@ -46,19 +43,7 @@ const tagIcons: Record<string, LucideIcon> = {
 const Icon = tagIcons[tag] ?? TagIcon;
 ---
 
-<a
-  class:list={[
-    buttonVariants({ variant: 'secondary', size: prominent ? 'default' : 'sm' }),
-    !prominent && 'min-h-11 sm:min-h-7',
-    // Long tags wrap inside the chip rather than overflowing narrow screens or enlarged text.
-    'h-auto! max-w-full whitespace-normal! wrap-anywhere',
-    prominent && 'min-h-11',
-  ]}
-  href={`/tags/${encodeURIComponent(tag)}/`}
->
-  <Icon data-icon="inline-start" aria-hidden="true" />
+<a class="tag-link" href={`/tags/${encodeURIComponent(tag)}/`}>
+  <Icon aria-hidden="true" />
   <span class="min-w-0">{tag}</span>
-  {typeof count === 'number' && (
-    <span class="border-l border-secondary-foreground/20 pl-1.5 font-mono text-[0.75em] text-secondary-foreground/70">{count}</span>
-  )}
 </a>

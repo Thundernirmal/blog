@@ -59,7 +59,7 @@ The reference project is already Astro 7 with Tailwind CSS 4, React islands, sha
 
 - Catppuccin Mocha semantic tokens rather than page-specific colors.
 - Outfit for display text, Plus Jakarta Sans for body text, and JetBrains Mono for code.
-- A `max-width: 1000px` page shell with responsive `16/24/32px` side padding.
+- A `max-width: 1600px` page shell with a fluid `16–32px` gutter, as on the portfolio and Shell; lists stop at `1280px`.
 - Dark `base` background, `mantle` cards, `surface` borders, and mauve primary actions.
 - Sticky, translucent navigation; clear active state; skip link; semantic landmarks.
 - CSS-first motion with a global reduced-motion fallback.
@@ -139,7 +139,7 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 - Breadcrumb: Home → Blog → Article.
 - One `<h1>`, followed by description, publication date, optional update date, reading time, and tags.
 - Migrated posts show a neutral provenance callout linking to the original Medium story. Because the posts are older, the callout also notes that technical details may have changed.
-- Reading column targets `65–72ch`; surrounding layout remains within the 1000px site shell.
+- Reading column targets `65–72ch`; surrounding layout remains within the 1600px site shell.
 - Desktop: article body plus a sticky TOC rail when there are at least 3 level-2/3 headings.
 - Mobile/tablet: TOC becomes a native `<details>` disclosure above the body.
 - Heading anchors receive `scroll-margin-top`; focus/target states remain visible below the sticky header.
@@ -228,6 +228,7 @@ Define the `blog` collection in `src/content.config.ts` using Astro 7's `glob()`
 | `updatedAt` | coerced date | Optional; only display when later than publication. |
 | `draft` | boolean | Defaults to `false`. |
 | `tags` | string array | Defaults to `[]`; normalized lowercase slugs. |
+| `tone` | Catppuccin accent name | Optional; defaults to `mauve`. The note's colour, picked from its hero image. |
 | `heroImage` | Astro local image | Optional. |
 | `heroAlt` | string | Required when `heroImage` exists. |
 | `originalUrl` | URL string | Optional; used for migrated content provenance. |

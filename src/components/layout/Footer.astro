@@ -3,13 +3,14 @@ import { ArrowUpIcon } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { SITE } from '@/config';
 
+const isHome = Astro.url.pathname === '/';
 const year = new Date().getFullYear();
 // Every route but the short 404 can run long enough on a phone to want a way back up.
 const showBackToTop = !Astro.url.pathname.startsWith('/404');
 ---
 
-<footer class="w-full" transition:name="site-footer" transition:animate="none">
-  <Separator />
+<footer class:list={['w-full', isHome && 'footer-home']} transition:name="site-footer" transition:animate="none">
+  {!isHome && <Separator />}
   <div class="content-shell grid gap-2 py-6 text-sm leading-6 text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
     {/* Two groups that wrap as wholes: the credit, then Source, Medium and RSS together, so no link is
         left alone on a row. Phones drop the dots for spacing, so no line starts with a stray "·";

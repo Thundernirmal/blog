@@ -2,30 +2,39 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import '@/styles/search.css';
 import PageHeader from '@/components/layout/PageHeader.astro';
+import TagList from '@/components/blog/TagList.astro';
+import { getPublishedPosts, getTagCounts } from '@/lib/content';
 
-// Results read like the blog listing's ruled rows: the meta label first, then the title and description.
+const tags = getTagCounts(await getPublishedPosts()).map(({ tag }) => tag);
+
+// Results read like the blog listing's ruled rows: the note's spine, its title and description, then the details.
 const resultTemplate = `<li class="pf-result">
-  <div class="pf-result-card">
+  <div class="pf-result-card" data-tone="{{ meta.tone }}">
     <div class="pf-result-content">
-      <p class="pf-result-meta label">{{ meta.date }}{{#if meta.tags}} · Tags: {{ meta.tags }}{{/if}}</p>
       <p class="pf-result-title"><a class="pf-result-link" href="{{ meta.url | default(url) | safeUrl }}">{{ meta.title }}</a></p>
       {{#if meta.description}}<p class="pf-result-excerpt">{{ meta.description }}</p>{{/if}}
+      <p class="pf-result-meta">{{ meta.date }}{{#if meta.tags}} · Tags: {{ meta.tags }}{{/if}}</p>
     </div>
   </div>
 </li>`;
 ---
 
 <BaseLayout title="Search" description="Search every article on Nirmal's Notes." canonicalPath="/search/" noindex>
-  <PageHeader title="Search" eyebrow="full-text index">
+  <PageHeader title="Search">
     <p>Search article titles, descriptions, tags, and body text.</p>
   </PageHeader>
 
-  <section id="article-search" class="pagefind-ui grid min-w-0 gap-4" aria-label="Article search">
+  <section id="article-search" class="pagefind-ui reading-width grid min-w-0 gap-4" aria-label="Article search">
     <pagefind-input debounce="100" placeholder="Search articles…" autocomplete="off"></pagefind-input>
     <pagefind-summary></pagefind-summary>
     <pagefind-results show-images="false" hide-sub-results="true">
       <script type="text/pagefind-template" data-template="result" set:html={resultTemplate} is:inline />
     </pagefind-results>
+  </section>
+  {/* Before there is a query, the page offers somewhere to start. */}
+  <section class="search-topics reading-width" aria-labelledby="search-topics">
+    <h2 id="search-topics" class="section-title">Or pick a topic</h2>
+    <TagList tags={tags} />
   </section>
 
   <script>

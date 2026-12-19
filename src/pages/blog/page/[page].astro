@@ -35,10 +35,10 @@ const { posts, currentPage, totalPages, totalPosts } = Astro.props;
 ---
 
 <BaseLayout title={`Blog — Page ${currentPage}`} description={`Article archive page ${currentPage}.`} canonicalPath={`/blog/page/${currentPage}/`}>
-  <PageHeader title="Blog" eyebrow={`${totalPosts} articles · page ${currentPage} of ${totalPages}`}>
-    <p>Writing on Linux, software, hardware, and the tools that make computing more interesting.</p>
+  <PageHeader title="Blog">
+    <p>Writing on Linux, software, hardware, and the tools that make computing more interesting. Page {currentPage} of {totalPages}, {totalPosts} articles.</p>
   </PageHeader>
-  <div class="post-list" data-reveal-list>
+  <div class="post-list reading-width" data-reveal-list>
     {posts.map((post) => <PostCard post={post} />)}
   </div>
   <Pagination currentPage={currentPage} totalPages={totalPages} />
