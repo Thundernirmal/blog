@@ -13,3 +13,4 @@ lighthouse-reports/
 
 # Local agent skill, not part of the repo
 .agents/skills/design-taste-frontend/
+.claude/skills/design-taste-frontend
