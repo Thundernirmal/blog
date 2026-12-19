@@ -32,6 +32,18 @@ export function getTagCounts(posts: BlogPost[]) {
     .sort((first, second) => first.tag.localeCompare(second.tag));
 }
 
+/**
+ * A few tags that show the archive's range: the most used first, then the ones their posts list
+ * first, so one post's tags don't crowd out the rest.
+ */
+export function getFeaturedTags(posts: BlogPost[], limit: number) {
+  const place = (tag: string) => Math.min(...posts.map((post) => post.data.tags.indexOf(tag)).filter((index) => index >= 0));
+  return getTagCounts(posts)
+    .sort((first, second) => second.count - first.count || place(first.tag) - place(second.tag))
+    .slice(0, limit)
+    .map(({ tag }) => tag);
+}
+
 export function getPostNeighbors(posts: BlogPost[], current: BlogPost) {
   const index = posts.findIndex((post) => post.id === current.id);
   return {

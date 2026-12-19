@@ -18,9 +18,10 @@ import {
 
 interface Props {
   tag: string;
+  count?: number;
 }
 
-const { tag } = Astro.props;
+const { tag, count } = Astro.props;
 const tagIcons: Record<string, LucideIcon> = {
   android: BotIcon,
   bitcoin: BitcoinIcon,
@@ -46,4 +47,5 @@ const Icon = tagIcons[tag] ?? TagIcon;
 <a class="tag-link" href={`/tags/${encodeURIComponent(tag)}/`}>
   <Icon aria-hidden="true" />
   <span class="min-w-0">{tag}</span>
+  {count !== undefined && <span class="tag-count">{count}<span class="sr-only"> {count === 1 ? 'article' : 'articles'}</span></span>}
 </a>

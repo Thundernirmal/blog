@@ -15,7 +15,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
 
 {visible.length >= 3 && (
   <>
-    <details class="min-w-0 border bg-card p-4 lg:hidden" data-pagefind-ignore data-table-of-contents>
+    <details class="toc-disclosure min-w-0 border bg-card p-4" data-pagefind-ignore data-table-of-contents>
       <summary class="min-h-11 cursor-pointer py-2">
         <span class="font-medium">On This Page</span>
         <span class="mt-1.5 block truncate text-sm text-muted-foreground" data-toc-current>{visible[0]?.text}</span>
@@ -24,7 +24,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
         {visible.map((heading) => (
           <li class:list={[heading.depth === 3 && 'pl-4']}>
             <a
-              class="flex min-h-11 items-center rounded-sm py-1 transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none aria-[current=location]:text-primary lg:min-h-0"
+              class="flex min-h-11 items-center rounded-sm py-1 transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none aria-[current=location]:text-primary"
               href={`#${heading.slug}`}
               data-toc-link
             >
@@ -34,7 +34,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
         ))}
       </ol>
     </details>
-    <nav class="sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin] lg:block" aria-label="On this page" data-pagefind-ignore data-table-of-contents>
+    <nav class="toc-rail" aria-label="On this page" data-pagefind-ignore data-table-of-contents>
       <p class="mb-3 font-medium text-foreground">On This Page</p>
       <ol class="toc-list grid text-[0.9375rem] leading-5 text-muted-foreground">
         {visible.map((heading) => (

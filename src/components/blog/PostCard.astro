@@ -11,18 +11,20 @@ interface Props {
 }
 
 const { post, priority = false } = Astro.props;
-const { title, description, publishedAt, updatedAt, tags, tone } = post.data;
+const { title, description, publishedAt, updatedAt, tags, tone, heroImage } = post.data;
 ---
 
 {/* One row of a continuous ruled list: the note's photograph with its spine, then what it is. */}
 <article class="post-row" data-tone={tone}>
-  <div class="note-photo" data-note style={`--note: note-${getPostSlug(post)}`}>
-    <NotePhoto post={post} widths={[480, 640, 960]} sizes="(min-width: 64rem) 24rem, (min-width: 48rem) 17rem, 100vw" priority={priority} />
-  </div>
+  {heroImage && (
+    <div class="note-photo" data-note style={`--note: note-${getPostSlug(post)}`}>
+      <NotePhoto image={heroImage} widths={[240, 420, 640]} sizes="(min-width: 48rem) 13rem, 8.5rem" priority={priority} />
+    </div>
+  )}
   <div class="post-row-text">
     <h2 class="display post-row-title text-balance"><a href={getPostUrl(post)}>{title}</a></h2>
     <p class="max-w-[58ch] text-pretty leading-6 text-muted-foreground">{description}</p>
     <PostMeta publishedAt={publishedAt} updatedAt={updatedAt} readingMinutes={getPostReadingTime(post)} />
-    <TagList tags={tags} />
+    <TagList tags={tags} limit={3} />
   </div>
 </article>

@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-Build a fast, static personal blog with Astro 7 and deploy it to Cloudflare Pages. The site will feel like a sibling of the local `zsh-web` project: Catppuccin Mocha, the same typography, semantic color tokens, Base Nova shadcn components, compact navigation, terminal-inspired details, rounded bordered surfaces, and restrained motion.
+Build a fast, static personal blog with Astro 7 and deploy it to Cloudflare Pages. The site will feel like a sibling of the local `zsh-web` project: Catppuccin Latte and Mocha, the same typography, semantic color tokens, Base Nova shadcn components, compact navigation, terminal-inspired details, hairline rules, and restrained motion.
 
 The blog will not be a clone of a generic theme. It will use patterns validated in AstroPaper, Astro Cactus, and Tone—type-safe content, accessible long-form reading, search, table of contents, RSS, sitemap, pagination, and SEO—inside the existing Nirmal visual language.
 
@@ -25,7 +25,7 @@ These are defaults to approve or replace before implementation:
 | Source repository | **https://github.com/Thundernirmal/blog** |
 | Existing publication | **https://medium.com/@katariya_nirmal** |
 | Language | English (`en`) |
-| Initial theme | Dark only, matching `zsh-web` |
+| Themes | Catppuccin Latte and Mocha: the system scheme first, then the reader's saved choice |
 
 The implementation must keep site identity in one typed configuration module so the name, description, URL, author, and social links are not duplicated across layouts and feeds.
 
@@ -44,7 +44,6 @@ The implementation must keep site identity in one typed configuration module so 
 
 - No headless CMS, database, server rendering, Pages Functions, authentication, or admin UI.
 - No comments, reactions, webmentions, newsletter, or contact form.
-- No light-theme toggle; `zsh-web` is intentionally dark-only. This can be reconsidered later.
 - No separate notes, projects, or portfolio collections.
 - No automated rewriting of old Medium articles. Import fidelity comes before editorial changes.
 - No live dependency on Medium during development, build, or runtime.
@@ -57,10 +56,10 @@ The implementation must keep site identity in one typed configuration module so 
 
 The reference project is already Astro 7 with Tailwind CSS 4, React islands, shadcn Base Nova using Base UI, and Lucide icons. Its strongest reusable decisions are:
 
-- Catppuccin Mocha semantic tokens rather than page-specific colors.
-- Outfit for display text, Plus Jakarta Sans for body text, and JetBrains Mono for code.
+- Catppuccin semantic tokens rather than page-specific colors.
+- Instrument Sans for headings and UI text, and JetBrains Mono for code and terminal accents.
 - A `max-width: 1600px` page shell with a fluid `16–32px` gutter, as on the portfolio and Shell; lists stop at `1280px`.
-- Dark `base` background, `mantle` cards, `surface` borders, and mauve primary actions.
+- `base` background, `mantle` panels, `surface` hairlines, and mauve primary actions.
 - Sticky, translucent navigation; clear active state; skip link; semantic landmarks.
 - CSS-first motion with a global reduced-motion fallback.
 - Astro for static structure and client islands only for stateful interactions.
@@ -75,7 +74,7 @@ Core palette contrast is already strong: body text on base is approximately `11.
 | --- | --- | --- |
 | [AstroPaper](https://github.com/pagescms/astro-blog-template) | Type-safe Markdown, drafts, pagination, accessible navigation, RSS, sitemap, search, SEO | Adopt the content, archive, accessibility, and metadata patterns; do not reuse its visual theme. |
 | [Astro Cactus](https://github.com/chrismwilliams/astro-theme-cactus) | Pagefind search, tags, Expressive Code, semantic markup, static generation | Adopt Pagefind, strong code blocks, and static search indexing; defer webmentions and notes. |
-| [Tone](https://astro.build/themes/details/tone/) | Token-driven design, sticky TOC rail, Pagefind, JSON-LD, quiet long-form layout | Adopt token theming, responsive TOC, and structured data; defer comments and theme switching. |
+| [Tone](https://astro.build/themes/details/tone/) | Token-driven design, sticky TOC rail, Pagefind, JSON-LD, quiet long-form layout | Adopt token theming, responsive TOC, and structured data; defer comments. |
 
 The result should be intentionally smaller than these general-purpose themes. Features only enter v1 if they improve publishing, reading, discovery, accessibility, or deployment.
 
@@ -89,11 +88,11 @@ This honors the requested Cloudflare Pages target even though Astro's general Cl
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Brand introduction, latest 3 posts, and a clear link to the archive. |
+| `/` | Brand introduction, the newest 4 posts as a shelf of books, popular topics, and the feed address. |
 | `/blog/` | Reverse-chronological article archive; 10 posts per page. |
 | `/blog/page/[page]/` | Static archive pagination starting at page 2. |
 | `/blog/[slug]/` | Individual article. |
-| `/tags/` | Alphabetical tag index with post counts. |
+| `/tags/` | Compact alphabetical tag index with post counts. |
 | `/tags/[tag]/` | Posts for one tag, newest first. |
 | `/search/` | Full-text Pagefind search with query in `?q=`. |
 | `/about/` | Short author profile, topics, GitHub, Medium, and RSS links. |
@@ -109,44 +108,44 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 ### 7.1 Shared shell
 
 - Visible skip link targeting the single page `<main>`.
-- Sticky header using the same translucent base background and border treatment as `zsh-web`.
-- Brand: terminal icon plus “Nirmal's Notes.”
-- Primary links: Home, Blog, Tags, About.
-- Search link includes a platform-specific `⌘K`/`Ctrl K` hint on desktop; the shortcut navigates to `/search/` and focuses the search input only when invoked by keyboard, and on `/search/` it refocuses the field with its query selected.
-- Only the current page's header link carries the 2px mauve underline, which slides between links during client-side navigation; hover changes text colour only. The header rule appears once the page scrolls.
-- External GitHub link has a visible label and external-link indication.
+- Sticky header, in view at every scroll position. Its bottom rule appears once the page scrolls.
+- Brand: the `~/notes` path on desktop, a mauve chevron linking home on phones. On the home page it appears once the hero title has scrolled away.
+- Section links: Blog, Tags, About. Search is a utility beside them and GitHub an external link with an up-right arrow. A theme button ends the row.
+- Ctrl/Cmd+K opens `/search/` and focuses the field; on `/search/` it refocuses the field with its query selected. It is announced through `aria-keyshortcuts` and the link's title, with no visible key-cap.
+- Only the current page's header link carries the 2px mauve underline, which slides between links during client-side navigation; hover changes text colour only.
 - Footer links to the author site, source repository, Medium profile, and RSS, names the Catppuccin flavour in view, and offers “$ Back to top” on every route except the 404.
 - Exactly one `<main>` landmark; page layouts must not nest another `<main>`.
 
 ### 7.2 Home
 
-- Hero heading and tagline using the existing `PageHeader` visual language.
-- Small terminal-inspired surface such as `nirmal@Tiger ~/notes` with a static latest-post prompt. It must not simulate typing or loop animation.
-- “Latest Writing” section with the newest 3 published posts.
-- Each card includes title, description, date, reading time, and up to 3 tags.
-- “View All Articles” primary action.
-- No newsletter or decorative dashboard statistics.
+- Hero: site name, tagline, “Read the latest” and “All N articles”, centred against the shelf.
+- Shelf: the newest 4 published posts as books in their own colours. A spine's height follows the note's length. Pointing at or focusing a spine opens its cover, with the photograph, title, date, and reading time; the newest is open at rest. On phones, and wherever enlarged text leaves no room, the books lie in a pile.
+- A post without a `heroImage` gets a plain cover in its colour with its description.
+- “Inside the notes”: one folded line that opens to the shelf posts' level-2 headings, each linked to its section.
+- “Browse by topic”: up to 8 tags, the most used first, and a link to all of them.
+- A compact mauve strip with the RSS address, a copy button, and the Medium link. Where the clipboard refuses, the same full address is selected instead.
+- No newsletter or decorative dashboard statistics. The reasons for the site live on About.
 
 ### 7.3 Blog archive
 
-- Page title, short description, article count.
-- Reverse chronological list using a calm one-column layout; no image-heavy masonry grid.
+- Page title and short description.
+- Reverse chronological, one-column ruled list. Each row has a small photograph with the note's colour along its edge, the title, description, date, reading time, and up to 3 tags. The whole row opens the article.
+- A post without a `heroImage` keeps the colour edge, and its text takes the full row.
 - Pagination uses real links with previous/next labels and `aria-current` for the active page.
 - Empty state is implemented with the shadcn `Empty` component if filters/content ever produce no posts.
 
 ### 7.4 Article
 
-- Breadcrumb: Home → Blog → Article.
-- One `<h1>`, followed by description, publication date, optional update date, reading time, and tags.
+- A short cover across the page: a light tint of the note's colour with a solid spine at the screen edge. It holds an “All articles” link, the one `<h1>`, description, publication date, reading time, and optional update date.
 - Migrated posts show a neutral provenance callout linking to the original Medium story. Because the posts are older, the callout also notes that technical details may have changed.
 - Reading column targets `65–72ch`; surrounding layout remains within the 1600px site shell.
 - Desktop: article body plus a sticky TOC rail when there are at least 3 level-2/3 headings.
 - Mobile/tablet: TOC becomes a native `<details>` disclosure above the body.
 - Heading anchors receive `scroll-margin-top`; focus/target states remain visible below the sticky header.
 - Figures preserve images, useful alt text, captions, and source attribution.
-- Code blocks use a Catppuccin Mocha syntax theme, visible language/title where available, horizontal overflow, and an accessible copy action.
+- Code blocks use the Catppuccin syntax theme of the page's flavour, visible language/title where available, horizontal overflow, and an accessible copy action.
 - Tables scroll inside their own labelled region on narrow screens instead of forcing page overflow.
-- Footer includes tags, previous/next chronological article links, and “Edit on GitHub.”
+- The article ends with its tags, a share button, and the older and newer articles side by side in their own colours.
 - External links are not forced into a new tab inside article prose.
 
 ### 7.5 Search
@@ -154,8 +153,8 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 - Pagefind indexes only the `<main>` article content and selected metadata, excluding header, footer, TOC, and repeated provenance UI.
 - Search loads its index only on `/search/`; no Pagefind JavaScript is shipped on normal article pages.
 - Query state is reflected in `?q=` so results are shareable and browser back/forward works.
-- Result includes title, excerpt, date, and tags; matching terms are announced accessibly and not communicated by color alone.
-- Empty query and zero-result states have useful instructions.
+- Each result is a ruled row with the note's colour edge, title, description, date, and tags.
+- An empty query offers topics to pick from; zero results have useful instructions.
 - Pagefind's accessible component system is preferred over a custom combobox implementation.
 
 ### 7.6 About and 404
@@ -168,7 +167,7 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 
 ### 8.1 Tokens
 
-Copy the semantic token mapping from `zsh-web`, including:
+Copy the semantic token mapping from `zsh-web`. Latte is the light flavour, with accents darkened for contrast. The Mocha values are:
 
 - Background: Catppuccin `base` (`#1e1e2e`).
 - Card/popover: `mantle` (`#181825`).
@@ -177,17 +176,17 @@ Copy the semantic token mapping from `zsh-web`, including:
 - Muted foreground: `subtext0` (`#a6adc8`).
 - Primary/focus: `mauve` (`#cba6f7`).
 - Border/input: `surface1` (`#45475a`).
-- Radius: `0.5rem`, with shadcn-derived radius scale.
+- Radius: `0`. Corners are square throughout.
+- `tone`: each post names one accent, which `[data-tone]` exposes as `--tone` for its spine, cover, list rows, and search results. Neighbouring posts should not share one.
 
 Article-specific semantic accents use existing Catppuccin values, not raw Tailwind colors: links/anchors mauve, informational callouts blue, warnings peach/yellow, and destructive states red.
 
 ### 8.2 Typography
 
-- Display/headings: Outfit, weights 600 and 800.
-- Body/UI: Plus Jakarta Sans, weights 400–600.
+- Headings, body, and UI: Instrument Sans.
 - Code: JetBrains Mono, weights 400–500.
 - Fonts are self-hosted and subset where practical; no runtime Google Fonts request.
-- Preload only the critical body/display WOFF2 files and use `font-display: swap`.
+- Preload only the critical WOFF2 files and use `font-display: swap`.
 - Body text is 16px minimum with roughly 1.75 line height in article prose.
 - Headings use balanced wrapping; paragraphs use pretty wrapping where supported.
 - Dates are rendered with `Intl.DateTimeFormat`, not hardcoded date formatting.
@@ -196,15 +195,7 @@ Article-specific semantic accents use existing Catppuccin values, not raw Tailwi
 
 Use the same shadcn configuration as `zsh-web`: Base Nova, Base UI, Tailwind 4, CSS variables, Lucide, non-RSC, `@` aliases.
 
-Initial shadcn source components:
-
-- `button` for actions/navigation variants.
-- `card` for home/article cards with complete header/content/footer composition.
-- `badge` for tags and post status.
-- `separator` for structural dividers.
-- `kbd` for the search shortcut.
-- `empty` for genuine empty states.
-- `alert` for imported/archived content callouts.
+shadcn source components in use: `button` for actions, `alert` for imported/archived content callouts, `empty` for genuine empty states, and `separator` for structural dividers.
 
 The implementation must run `npx shadcn@latest docs` for every selected component before adding it, add components through the CLI, and inspect generated files. Semantic tokens and built-in variants take precedence over color overrides. Astro owns static layout; React components render server-side unless interaction truly requires hydration.
 
@@ -214,7 +205,7 @@ The implementation must run `npx shadcn@latest docs` for every selected componen
 - No animation in the article body.
 - No `transition: all`.
 - Global `prefers-reduced-motion: reduce` fallback matches `zsh-web`.
-- Standard document navigation is preferred over a global client router in v1.
+- Astro's client router carries navigation. A note's photograph or spine grows into its article cover in a view transition, and reduced motion removes it.
 
 ## 9. Content Model
 
@@ -305,16 +296,19 @@ blog/
 ├── src/
 │   ├── components/
 │   │   ├── blog/
+│   │   │   ├── NotePhoto.astro
+│   │   │   ├── Pagination.astro
 │   │   │   ├── PostCard.astro
 │   │   │   ├── PostMeta.astro
 │   │   │   ├── PostNavigation.astro
+│   │   │   ├── ShareButton.astro
 │   │   │   ├── TableOfContents.astro
+│   │   │   ├── TagLink.astro
 │   │   │   └── TagList.astro
 │   │   ├── layout/
 │   │   │   ├── Footer.astro
 │   │   │   ├── Header.astro
-│   │   │   ├── PageHeader.astro
-│   │   │   └── TerminalMark.astro
+│   │   │   └── PageHeader.astro
 │   │   ├── seo/
 │   │   │   └── SEO.astro
 │   │   └── ui/
@@ -344,7 +338,9 @@ blog/
 │   │   ├── rss.xml.ts
 │   │   └── search.astro
 │   ├── styles/
-│   │   └── global.css
+│   │   ├── global.css
+│   │   ├── home.css
+│   │   └── search.css
 │   ├── config.ts
 │   └── content.config.ts
 ├── tests/
@@ -370,7 +366,7 @@ The exact component split may be consolidated during implementation when a file 
 - shadcn Base Nova/Base UI and Lucide icons.
 - Official `@astrojs/sitemap` and `@astrojs/rss` packages.
 - Pagefind runs after Astro build and writes its static index into `dist/pagefind`.
-- `astro-expressive-code` for Catppuccin Mocha syntax highlighting, labelled code frames, overflow handling, and copy controls. Its current peer range explicitly includes Astro 7; configuration remains build-time and article code stays readable without JavaScript.
+- `astro-expressive-code` for Catppuccin syntax highlighting, labelled code frames, overflow handling, and copy controls. Its current peer range explicitly includes Astro 7; configuration remains build-time and article code stays readable without JavaScript.
 - Import-only tooling for RSS parsing, HTML cleanup, HTML-to-Markdown conversion, and local image download.
 
 Dependency versions are selected and locked at implementation time after compatibility checks; the major platform constraint is Astro 7.
@@ -380,7 +376,7 @@ Dependency versions are selected and locked at implementation time after compati
 - All pages and posts are prerendered at build time.
 - Navigation, pagination, tags, TOC disclosure, and article reading work with JavaScript disabled.
 - Pagefind assets load only on the search route.
-- No global React hydration and no global view-transition router.
+- No global React hydration. Every page shares only the client router, link prefetch, and header scripts.
 - Home/article initial JavaScript target: effectively zero application JS beyond Astro-required static behavior.
 
 ### 12.3 Images
@@ -424,7 +420,7 @@ Required behaviors:
 - Images have dimensions and meaningful alt decisions.
 - Heading anchors have scroll offset for the sticky header.
 - Search updates/results use appropriate live-region behavior.
-- `color-scheme: dark`, matching theme color metadata, and intentional tap highlight.
+- `color-scheme` and theme color metadata that match the flavour in view, and intentional tap highlight.
 - No disabled zoom, blocked paste, keyboard traps, color-only meaning, or unexpected auto-focus on mobile.
 - Content handles 320px width, long titles, long code, tables, and long URLs without page-level horizontal scrolling.
 - Animation uses opacity/transform, is interruptible, and honors reduced motion.
@@ -518,7 +514,7 @@ Implementation may begin only after approval of this document and confirmation o
 
 1. Site name: **Nirmal's Notes**.
 2. Canonical domain: **https://blog.nirmalkatariya.com**.
-3. Theme: **dark-only Catppuccin Mocha in v1**.
+3. Theme: **dark-only Catppuccin Mocha in v1**. Superseded: the site now has Latte and Mocha, as section 2 describes.
 
 If the response is simply **“Approve the spec”**, all 3 proposed defaults are considered approved. Requested changes will be incorporated into this document before implementation starts.
 

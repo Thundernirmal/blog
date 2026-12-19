@@ -15,14 +15,14 @@ const { newer, older } = Astro.props;
 {(newer || older) && (
   <nav class="post-nav" aria-label="Article navigation" data-pagefind-ignore>
     {older && (
-      <a class="post-nav-cell tone-ground" data-tone={older.data.tone} href={getPostUrl(older)}>
+      <a class="post-nav-cell" data-tone={older.data.tone} href={getPostUrl(older)}>
         <span class="inline-flex items-center gap-1.5"><ArrowLeftIcon className="post-nav-arrow" size={14} strokeWidth={2} aria-hidden="true" />Older</span>
         <span class="post-nav-title">{older.data.title}</span>
       </a>
     )}
     {newer && (
-      <a class="post-nav-cell post-nav-newer tone-ground" data-tone={newer.data.tone} href={getPostUrl(newer)}>
-        <span class="inline-flex items-center gap-1.5 sm:justify-end">Newer<ArrowRightIcon className="post-nav-arrow" size={14} strokeWidth={2} aria-hidden="true" /></span>
+      <a class="post-nav-cell post-nav-newer" data-tone={newer.data.tone} href={getPostUrl(newer)}>
+        <span class="inline-flex items-center gap-1.5">Newer<ArrowRightIcon className="post-nav-arrow" size={14} strokeWidth={2} aria-hidden="true" /></span>
         <span class="post-nav-title">{newer.data.title}</span>
       </a>
     )}

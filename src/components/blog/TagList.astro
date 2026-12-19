@@ -3,13 +3,14 @@ import TagLink from '@/components/blog/TagLink.astro';
 
 interface Props {
   tags: string[];
+  limit?: number;
 }
 
-const { tags } = Astro.props;
+const { tags, limit } = Astro.props;
 ---
 
 {tags.length > 0 && (
   <ul class="tag-list" aria-label="Tags">
-    {tags.map((tag) => <li class="max-w-full"><TagLink tag={tag} /></li>)}
+    {tags.slice(0, limit).map((tag) => <li class="max-w-full"><TagLink tag={tag} /></li>)}
   </ul>
 )}

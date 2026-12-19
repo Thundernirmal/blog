@@ -641,20 +641,36 @@
     @apply inline-block size-3.5 shrink-0 transition-transform duration-300 ease-out;
   }
 
+  /* Layouts inside the page answer to its width in rem, so enlarged text drops to fewer columns instead of
+     squeezing or overflowing the ones a wide window would allow. */
+  #main-content {
+    container: page / inline-size;
+  }
+
   /* --- Articles --- */
-  /* Opening a note opens its cover: the spine's colour, edge to edge behind the title. */
+  /* The title stands on a light tint of the note's colour, with its spine down the edge of the screen. */
   .note-cover {
-    @apply grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4;
-    padding-block: clamp(0.75rem, 2vw, 1.75rem) clamp(1.75rem, 4vw, 3.5rem);
+    --ground: color-mix(in oklab, var(--tone) 14%, var(--background));
+    @apply relative grid grid-cols-[minmax(0,1fr)] gap-2;
+    padding-block: 0.25rem clamp(1.25rem, 2.4vw, 2rem);
+  }
+
+  .note-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(-1 * var(--bleed));
+    width: 0.625rem;
+    background: var(--tone);
   }
 
   .note-cover .page-title {
-    max-width: 18ch;
+    max-width: 26ch;
+    font-size: clamp(min(2rem, 12vw), 3.4vw, 3rem);
   }
 
   .note-cover-intro {
-    max-width: 44rem;
-    font-size: clamp(1.0625rem, 1.5vw, 1.3125rem);
+    max-width: 45rem;
+    font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
     line-height: 1.45;
     text-wrap: pretty;
   }
@@ -664,7 +680,11 @@
     @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-8;
   }
 
-  @media (min-width: 64rem) {
+  .toc-rail {
+    @apply sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin];
+  }
+
+  @container page (min-width: 59rem) {
     .post-column {
       grid-template-columns: 15rem minmax(0, 45rem);
       align-items: start;
@@ -673,9 +693,17 @@
     .post-column > :not(nav) {
       grid-column: 2;
     }
+
+    .toc-rail {
+      display: block;
+    }
+
+    .toc-disclosure {
+      display: none;
+    }
   }
 
-  @media (min-width: 80rem) {
+  @container page (min-width: 74rem) {
     .post-column {
       grid-template-columns: 17rem minmax(0, 45rem);
     }
@@ -696,31 +724,29 @@
     border-color: var(--tone);
   }
 
-  /* Older/Newer: two more books from the shelf, lying flat in their own colours. */
+  /* Older/Newer: the notes either side, each with its spine on the edge it opens from. */
   .post-nav {
-    @apply grid min-w-0 gap-2 sm:grid-cols-2;
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2;
   }
 
   .post-nav-cell {
-    @apply grid min-w-0 content-between gap-6 p-5 wrap-anywhere outline-none sm:p-6;
+    @apply grid min-w-0 content-start gap-2 border-l-[0.625rem] p-4 wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring;
+    border-color: var(--tone);
+    background: color-mix(in oklab, var(--tone) 14%, var(--background));
   }
 
-  .post-nav-cell:focus-visible,
-  .shelf-note:focus-visible {
-    outline: 3px solid var(--foreground);
-    outline-offset: 3px;
-  }
+  @container page (min-width: 38rem) {
+    .post-nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 
-  .post-nav-cell:focus-visible {
-    outline-color: var(--ink);
-  }
-
-  .post-nav-newer {
-    @apply sm:col-start-2 sm:text-right;
+    .post-nav-newer {
+      @apply col-start-2 justify-items-end border-r-[0.625rem] border-l-0 text-right;
+    }
   }
 
   .post-nav-title {
-    @apply text-balance text-xl leading-tight font-medium tracking-[-0.02em] sm:text-2xl;
+    @apply text-balance text-lg leading-tight font-medium tracking-[-0.02em] sm:text-xl;
   }
 
   .post-nav-cell:hover .post-nav-arrow {
@@ -737,16 +763,18 @@
   }
 
   .post-row {
-    @apply relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-4 border-b py-6 wrap-anywhere sm:py-8;
+    --photo: min(5.5rem, 26cqi);
+    @apply relative grid min-w-0 gap-x-[clamp(1rem,2.4vw,2rem)] border-b py-4 wrap-anywhere sm:py-5;
+    grid-template-columns: var(--photo) minmax(0, 1fr);
   }
 
   .post-row-text {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2 sm:gap-3;
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5;
   }
 
   .post-row-title {
-    font-size: clamp(min(1.5rem, 9vw), 2.3vw, 2rem);
-    line-height: 1.12;
+    font-size: clamp(min(1.375rem, 8vw), 1.8vw, 1.625rem);
+    line-height: 1.15;
   }
 
   /* The whole row opens the article; its tags stay links of their own above that. */
@@ -778,33 +806,41 @@
 
   /* The note's photograph with its spine down the left edge. Pointing at the row pulls the book out a little. */
   .note-photo {
-    @apply relative block aspect-[5/2] min-w-0 overflow-hidden;
+    @apply relative block aspect-square min-w-0 self-start overflow-hidden;
     background: var(--tone);
   }
 
   .note-photo img {
     @apply absolute inset-0 size-full object-cover;
-    clip-path: inset(0 0 0 0.625rem);
+    clip-path: inset(0 0 0 0.5rem);
     transition: clip-path 0.45s var(--ease-out-expo);
   }
 
   .post-row:hover .note-photo img {
-    clip-path: inset(0 0 0 1.375rem);
+    clip-path: inset(0 0 0 1rem);
   }
 
-  @media (min-width: 48rem) {
+  /* A note without a photograph keeps its spine alone, and its text takes the row. */
+  .post-row:not(:has(> .note-photo)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 1.5rem;
+  }
+
+  .post-row:not(:has(> .note-photo))::before {
+    content: "";
+    position: absolute;
+    inset: 1.25rem auto 1.25rem 0;
+    width: 0.5rem;
+    background: var(--tone);
+  }
+
+  @container page (min-width: 45rem) {
     .post-row {
-      grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+      --photo: 13rem;
     }
 
     .note-photo {
       @apply aspect-[3/2];
-    }
-  }
-
-  @media (min-width: 64rem) {
-    .post-row {
-      grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
     }
   }
 
@@ -828,47 +864,30 @@
     @apply size-[15px] shrink-0 text-muted-foreground;
   }
 
-  /* The subject index: every tag with the notes filed under it. */
-  .topic-index {
-    @apply border-t;
+  /* The tag index: the same links, larger, each with its number of articles. */
+  .tag-index {
+    @apply gap-x-7;
   }
 
-  .topic-index > div {
-    @apply grid grid-cols-[minmax(0,1fr)] gap-x-8 border-b py-2 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)];
+  .tag-index .tag-link {
+    @apply text-lg;
   }
 
-  .topic-index .tag-link {
-    @apply text-lg font-medium;
-  }
-
-  .topic-index dd {
-    @apply flex min-w-0 flex-wrap gap-x-6;
-  }
-
-  .note-link {
-    @apply inline-flex min-h-11 items-center gap-2.5 text-muted-foreground outline-none wrap-anywhere hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
-  }
-
-  .note-link::before {
-    content: "";
-    flex: none;
-    align-self: center;
-    width: 0.375rem;
-    height: 1.25rem;
-    background: var(--tone);
+  .tag-count {
+    @apply text-[0.9375rem] text-muted-foreground tabular-nums;
   }
 
   /* --- Named parts beside their text, as on Shell's setup pages --- */
   .split-section {
-    @apply grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-4 border-t lg:grid-cols-[17rem_minmax(0,1fr)];
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-4 border-t;
     padding-block: clamp(1.5rem, 3.4vw, 3rem);
   }
 
   .statement {
-    font-size: clamp(1.375rem, 2.6vw, 2.25rem);
+    font-size: clamp(1.1875rem, 1.7vw, 1.5rem);
     font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.025em;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
     text-wrap: pretty;
   }
 
@@ -877,11 +896,23 @@
   }
 
   .fact-list > div {
-    @apply grid gap-x-6 sm:grid-cols-[8rem_minmax(0,1fr)];
+    @apply grid grid-cols-[minmax(0,1fr)] gap-x-6;
   }
 
   .fact-list dt {
     @apply text-muted-foreground;
+  }
+
+  @container page (min-width: 38rem) {
+    .fact-list > div {
+      grid-template-columns: 8rem minmax(0, 1fr);
+    }
+  }
+
+  @container page (min-width: 59rem) {
+    .split-section {
+      grid-template-columns: 17rem minmax(0, 1fr);
+    }
   }
 
   /* The ground a terminal stands on, tinted only where the colour says something. */

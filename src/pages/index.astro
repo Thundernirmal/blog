@@ -1,5 +1,5 @@
 ---
-import { CopyIcon } from 'lucide-react';
+import { ChevronDownIcon, CopyIcon } from 'lucide-react';
 import { render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import NotePhoto from '@/components/blog/NotePhoto.astro';
@@ -9,11 +9,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { buttonVariants } from '@/components/ui/button';
 import { SITE } from '@/config';
 import { formatDate } from '@/lib/dates';
-import { getPostReadingTime, getPostSlug, getPostUrl, getPublishedPosts, getTagCounts } from '@/lib/content';
+import { getFeaturedTags, getPostReadingTime, getPostSlug, getPostUrl, getPublishedPosts, getTagCounts } from '@/lib/content';
 import '@/styles/home.css';
 
 const posts = await getPublishedPosts();
-const tags = getTagCounts(posts).map(({ tag }) => tag);
+const topics = getFeaturedTags(posts, 8);
+const tagCount = getTagCounts(posts).length;
 const latest = posts[0];
 
 // The shelf: the newest notes as books, each spine as tall as its note is long.
@@ -26,8 +27,9 @@ const contents = await Promise.all(shelf.map(async (post) => {
   const { headings } = await render(post);
   return { post, sections: headings.filter(({ depth }) => depth === 2) };
 }));
+const sectionCount = contents.reduce((total, { sections }) => total + sections.length, 0);
 
-const feedUrl = new URL('/rss.xml', SITE.url);
+const feedUrl = new URL('/rss.xml', SITE.url).href;
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'Blog',
@@ -57,12 +59,15 @@ const structuredData = {
           <li data-tone={post.data.tone} style={`--length: ${(words(post.body) / longest).toFixed(2)}`}>
             <a class="shelf-note tone-ground" href={getPostUrl(post)} data-note style={`--note: note-${getPostSlug(post)}`}>
               <span class="shelf-cover">
-                <span class="shelf-photo">
-                  <NotePhoto post={post} widths={[480, 640, 960]} sizes="(min-width: 60rem) 34rem, 100vw" priority={index === 0} />
-                </span>
+                {post.data.heroImage && (
+                  <span class="shelf-photo">
+                    <NotePhoto image={post.data.heroImage} widths={[480, 640, 960]} sizes="(min-width: 60rem) 34rem, 100vw" priority={index === 0} />
+                  </span>
+                )}
                 <span class="shelf-plate">
                   <span class="shelf-title display">{post.data.title}</span>
                   <span class="shelf-meta">{formatDate(post.data.publishedAt)} · {getPostReadingTime(post)} min read</span>
+                  {!post.data.heroImage && <span class="shelf-text">{post.data.description}</span>}
                 </span>
               </span>
               {/* The same title again, set along the spine, so assistive technology skips it. */}
@@ -84,53 +89,45 @@ const structuredData = {
     )}
   </header>
 
-  {contents.length > 0 && (
+  {sectionCount > 0 && (
     <section class="home-section" aria-labelledby="home-inside">
-      <h2 id="home-inside" class="section-title">Inside the notes</h2>
-      <div class="inside">
-        {contents.map(({ post, sections }) => (
-          <article data-tone={post.data.tone}>
-            <div class="inside-note">
-              <h3><a class="text-link" href={getPostUrl(post)}>{post.data.title}</a></h3>
-              <p>{post.data.description}</p>
+      {/* One line until asked for, like Shell's "What they change". */}
+      <details class="inside">
+        <summary>
+          <h2 id="home-inside" class="section-title">Inside the notes</h2>
+          <span class="inside-claim">Jump straight to any of {sectionCount} sections.</span>
+          <ChevronDownIcon aria-hidden="true" />
+        </summary>
+        <dl>
+          {contents.filter(({ sections }) => sections.length > 0).map(({ post, sections }) => (
+            <div data-tone={post.data.tone}>
+              <dt>{post.data.title}</dt>
+              {sections.map(({ slug, text }) => <dd><a href={`${getPostUrl(post)}#${slug}`}>{text}</a></dd>)}
             </div>
-            <ul aria-label={`Sections of ${post.data.title}`}>
-              {sections.map(({ slug, text }) => <li><a href={`${getPostUrl(post)}#${slug}`}>{text}</a></li>)}
-            </ul>
-          </article>
-        ))}
-      </div>
+          ))}
+        </dl>
+      </details>
     </section>
   )}
 
-  {tags.length > 0 && (
+  {topics.length > 0 && (
     <section class="home-section" aria-labelledby="home-topics">
       <div class="home-head">
         <h2 id="home-topics" class="section-title">Browse by topic</h2>
-        <TextLink href="/tags/">See every tag</TextLink>
+        <TextLink href="/tags/">All {tagCount} tags</TextLink>
       </div>
-      <TagList tags={tags} />
+      <TagList tags={topics} />
     </section>
   )}
 
-  <section class="home-section home-why full-bleed" aria-labelledby="home-why">
-    <h2 id="home-why" class="section-title">Why I keep notes</h2>
-    <p class="home-statement">This is where I keep useful tools, explored systems, and technical ideas that deserve more room than a terminal scrollback.</p>
-    <TextLink href="/about/">About Nirmal</TextLink>
-  </section>
-
-  {/* The sister of the portfolio's contact section and Shell's install section: one full-colour ground to end on. */}
-  <section class="home-section home-feed tone-ground full-bleed" aria-labelledby="home-feed">
-    <h2 id="home-feed" class="section-title">RSS feed</h2>
-    <p class="display">Get the next one.</p>
-    <p class="home-feed-text">Add this address to your feed reader and new articles show up there.</p>
-    <div class="home-feed-address">
-      <a href="/rss.xml" data-feed-url>{feedUrl.host}<wbr />{feedUrl.pathname}</a>
-      <button type="button" class="home-feed-copy" data-feed-copy={feedUrl.href}>
-        <CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
-      </button>
-      <span class="sr-only" role="status" data-feed-status></span>
-    </div>
+  {/* The sister sites end on a full-colour section. A feed address needs only a strip of it. */}
+  <section class="home-feed tone-ground full-bleed" aria-labelledby="home-feed">
+    <h2 id="home-feed">RSS feed</h2>
+    <a class="home-feed-address" href="/rss.xml" data-feed-url>{feedUrl}</a>
+    <button type="button" class="home-feed-copy" data-feed-copy={feedUrl}>
+      <CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
+    </button>
+    <span class="sr-only" role="status" data-feed-status></span>
     <TextLink href={SITE.mediumUrl} external>Also on Medium</TextLink>
   </section>
 </BaseLayout>
