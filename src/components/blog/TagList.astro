@@ -4,13 +4,16 @@ import TagLink from '@/components/blog/TagLink.astro';
 interface Props {
   tags: string[];
   limit?: number;
+  /** The tag whose page this is. It leads the list, so a limit never hides it. */
+  current?: string;
 }
 
-const { tags, limit } = Astro.props;
+const { tags, limit, current } = Astro.props;
+const ordered = current && tags.includes(current) ? [current, ...tags.filter((tag) => tag !== current)] : tags;
 ---
 
 {tags.length > 0 && (
   <ul class="tag-list" aria-label="Tags">
-    {tags.slice(0, limit).map((tag) => <li class="max-w-full"><TagLink tag={tag} /></li>)}
+    {ordered.slice(0, limit).map((tag) => <li class="max-w-full"><TagLink tag={tag} current={tag === current} /></li>)}
   </ul>
 )}

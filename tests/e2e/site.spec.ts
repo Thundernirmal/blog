@@ -537,6 +537,22 @@ test('the table of contents highlights the section in view', async ({ page }) =>
   await expect(tableOfContents.locator('a[href="#references"]')).toHaveAttribute('aria-current', 'location');
 });
 
+test('one marker follows the section in view down the contents rail', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1024);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  // How far the marker sits from the current link, top and bottom.
+  const offset = () => page.locator('.toc-list').evaluate((rail) => {
+    const marker = getComputedStyle(rail, '::before');
+    const link = rail.querySelector<HTMLElement>('[aria-current="location"]')!;
+    return [parseFloat(marker.translate.split(' ')[1] ?? '0') - link.offsetTop, parseFloat(marker.height) - link.offsetHeight].map(Math.round);
+  });
+  await expect.poll(offset).toEqual([0, 0]);
+  await page.locator('#references').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('.toc-list a[href="#references"]')).toHaveAttribute('aria-current', 'location');
+  await expect.poll(offset).toEqual([0, 0]);
+});
+
 test('article pages expose complete sharing metadata', async ({ page }) => {
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
 
@@ -650,7 +666,6 @@ test('pointing at or tabbing to a spine opens that book and closes the others', 
   expect(await page.locator('.shelf').boundingBox(), 'the shelf itself never changes size').toEqual(shelf);
 });
 
-// The books stand on full colour with the page around them, so their ring has to show against the page.
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the focus ring on every book reaches 3:1 against the page in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -712,6 +727,113 @@ test('the folded sections open to links that each reach a heading that exists', 
   }
 });
 
+test('Back returns to the section link that was followed, with the sections still unfolded', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 });
+  await page.goto('/');
+  const sections = page.locator('details.inside');
+  const link = sections.locator('dd a').last();
+  test.skip(await link.count() === 0, 'No article has sections');
+  await sections.locator('summary').click();
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  // The router notes the position once scrolling has settled.
+  await expect.poll(() => page.evaluate(() => Math.abs((history.state?.scrollY ?? -9) - scrollY))).toBeLessThanOrEqual(1);
+  const href = (await link.getAttribute('href'))!;
+
+  // Through the client router, and again after the article was loaded afresh.
+  for (const reload of [false, true]) {
+    await link.click();
+    await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
+    await expect(page.locator('article h1')).toBeVisible();
+    if (reload) await page.reload();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    // The address changes first; the page follows once it is fetched.
+    await expect(sections).toHaveAttribute('open', '', { timeout: 15_000 });
+    await expect(link).toBeInViewport();
+    expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(2);
+  }
+
+  // Folding it again sticks too, and a fresh visit always starts folded.
+  await page.reload();
+  await expect(sections).toHaveAttribute('open', '');
+  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
+  await expect(page).toHaveURL(/\/about\/$/);
+  await page.locator('[data-site-header] a[href="/"]:visible').first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes" })).toBeVisible();
+  await expect(sections).not.toHaveAttribute('open');
+});
+
+test('a tag page shows its own tag first on every article', async ({ page }) => {
+  // The tag furthest down an article's own list is the one a limit would hide.
+  const tag = publishedPosts().map(({ tags }) => tags).sort((first, second) => second.length - first.length)[0]!.at(-1)!;
+  await page.goto(`/tags/${tag}/`);
+  for (const row of await page.locator('.post-row').all()) {
+    const first = row.locator('.tag-link').first();
+    await expect(first).toHaveText(tag);
+    await expect(first).toHaveAttribute('aria-current', 'page');
+    await expect(row.locator('.tag-link[aria-current]')).toHaveCount(1);
+  }
+});
+
+test('phones set an article row across the full width, with only the title beside the photograph', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/blog/');
+  for (const row of (await page.locator('.post-row:has(.note-photo)').all()).slice(0, 4)) {
+    const [whole, photo, title, meta] = await Promise.all(
+      [row, row.locator('.note-photo'), row.locator('.post-row-title'), row.locator('[data-post-meta]')].map(async (part) => (await part.boundingBox())!),
+    );
+    expect(title!.x).toBeGreaterThan(photo!.x + photo!.width);
+    expect(title!.y).toBeLessThan(photo!.y + photo!.height);
+    expect(meta!.y).toBeGreaterThanOrEqual(photo!.y + photo!.height);
+    expect(Math.abs(meta!.x - whole!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(meta!.width - whole!.width)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('an article begins well inside the first phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const { path } of publishedPosts().slice(0, 4)) {
+    await page.goto(path);
+    expect((await page.locator('.article-prose').boundingBox())!.y, path).toBeLessThan(540);
+  }
+});
+
+test('only the note being followed travels, with one copy of its title', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Reads the view transition through its pseudo-elements');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const watch = () => page.evaluate(() => {
+    const state = window as Window & { groups?: string[] };
+    state.groups = undefined;
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update: () => void) => {
+      const transition = start(update);
+      void transition.ready.then(() => {
+        const pseudos = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? '');
+        state.groups = [...new Set(pseudos.filter((name) => /^::view-transition-group\(note/.test(name)))].sort();
+      });
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  const groups = () => page.evaluate(() => (window as Window & { groups?: string[] }).groups);
+  const both = ['::view-transition-group(note)', '::view-transition-group(note-title)'];
+
+  await page.goto('/blog/');
+  await watch();
+  await page.locator('.post-row-title a').first().click();
+  await expect.poll(groups).toEqual(both);
+  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/);
+
+  // Leaving for a page that has nothing to do with the note carries nothing along.
+  await page.goto('/blog/');
+  await watch();
+  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
+  await expect.poll(groups).toEqual([]);
+});
+
 test('the home page offers a few topics and the way to all of them', async ({ page }) => {
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Browse by topic' });
@@ -747,7 +869,7 @@ test('a note keeps its colour from the shelf to its article', async ({ page }) =
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
-    const colors = await page.locator('.shelf-note').evaluateAll((notes) => notes.map((note) => [note.getAttribute('href')!, getComputedStyle(note).backgroundColor] as const));
+    const colors = await page.locator('.shelf-note').evaluateAll((notes) => notes.map((note) => [note.getAttribute('href')!, getComputedStyle(note, '::before').backgroundColor] as const));
     for (const [index, [href, color]] of colors.entries()) {
       // Neighbours never share a colour, so two books always read as two.
       if (index > 0) expect(color, href).not.toBe(colors[index - 1]![1]);
@@ -940,6 +1062,7 @@ test('blog lists are one continuous ruled list, and a whole row opens its articl
     await expect(rows.first().locator('[data-post-meta]')).toHaveText(/^[A-Z][a-z]+ \d{1,2}, \d{4} · \d+ min/);
   }
   // Tags sit above the row's link, so they still go to their own page.
+  await page.goto('/blog/');
   await page.locator('.post-row').first().locator('.tag-link').first().click();
   await expect(page).toHaveURL(/\/tags\/[^/]+\/$/);
   await page.goto('/blog/');
@@ -954,9 +1077,10 @@ test('a row without a photograph leads with its spine and leaves no gap', async 
   const row = page.locator('.post-row').first();
   // Every current post has a photograph, so drop one, as a post without `heroImage` renders.
   await row.locator('.note-photo').evaluateAll((photos) => photos.forEach((photo) => photo.remove()));
-  const [rowBox, textBox] = [await row.boundingBox(), await row.locator('.post-row-text').boundingBox()];
-  expect(textBox!.x - rowBox!.x).toBeLessThanOrEqual(48);
-  expect(rowBox!.x + rowBox!.width - (textBox!.x + textBox!.width)).toBeLessThanOrEqual(1);
+  const [rowBox, titleBox, metaBox] = [await row.boundingBox(), await row.locator('.post-row-title').boundingBox(), await row.locator('[data-post-meta]').boundingBox()];
+  expect(titleBox!.x - rowBox!.x).toBeLessThanOrEqual(48);
+  expect(metaBox!.x).toBe(titleBox!.x);
+  expect(rowBox!.x + rowBox!.width - (metaBox!.x + metaBox!.width)).toBeLessThanOrEqual(1);
   const spine = await row.evaluate((node) => ({ width: getComputedStyle(node, '::before').width, color: getComputedStyle(node, '::before').backgroundColor }));
   expect(spine.width).toBe('8px');
   expect(spine.color).not.toBe('rgba(0, 0, 0, 0)');

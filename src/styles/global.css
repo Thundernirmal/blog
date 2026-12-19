@@ -69,6 +69,8 @@
   --rule-strong: color-mix(in oklab, var(--ctp-text) 38%, transparent);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 55%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-crust);
+  /* How much of its note's colour a book on the home shelf takes. Pastels turn grey on Mocha's base sooner. */
+  --book-tint: 30%;
   /* Scrollbar thumbs use nirmalkatariya.com's per-flavour surfaces. */
   --scroll-thumb: var(--ctp-overlay0);
   --scroll-thumb-hover: var(--ctp-overlay1);
@@ -127,6 +129,7 @@
     --rule-strong: var(--ctp-surface1);
     --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
     --terminal-toolbar: var(--ctp-mantle);
+    --book-tint: 20%;
     --scroll-thumb: var(--ctp-surface2);
     --scroll-thumb-hover: var(--ctp-overlay0);
   }
@@ -183,6 +186,7 @@
   --rule-strong: var(--ctp-surface1);
   --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
   --terminal-toolbar: var(--ctp-mantle);
+  --book-tint: 20%;
   --scroll-thumb: var(--ctp-surface2);
   --scroll-thumb-hover: var(--ctp-overlay0);
 }
@@ -349,16 +353,17 @@
     padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
   }
 
-  /* Each note has one colour, named in its frontmatter after its own photograph. It is the note's spine
-     on the home page, the ground of its title and its accent in lists. */
-  [data-tone="pink"] { --tone: var(--tone-pink); }
-  [data-tone="yellow"] { --tone: var(--tone-yellow); }
-  [data-tone="peach"] { --tone: var(--tone-peach); }
-  [data-tone="red"] { --tone: var(--tone-red); }
-  [data-tone="green"] { --tone: var(--tone-green); }
-  [data-tone="teal"] { --tone: var(--tone-teal); }
-  [data-tone="blue"] { --tone: var(--tone-blue); }
-  [data-tone="mauve"] { --tone: var(--tone-mauve); }
+  /* Each note has one colour, named in its frontmatter after its own photograph. It is the flavour's own
+     accent, for edges, tints and underlines only: Latte's are too light for text, so words on or near one
+     stay in ink. */
+  [data-tone="pink"] { --tone: var(--ctp-pink); }
+  [data-tone="yellow"] { --tone: var(--ctp-yellow); }
+  [data-tone="peach"] { --tone: var(--ctp-peach); }
+  [data-tone="red"] { --tone: var(--ctp-red); }
+  [data-tone="green"] { --tone: var(--ctp-green); }
+  [data-tone="teal"] { --tone: var(--ctp-teal); }
+  [data-tone="blue"] { --tone: var(--ctp-blue); }
+  [data-tone="mauve"] { --tone: var(--ctp-mauve); }
 
   /* A full-colour ground. Everything on it reads its colours from tokens, so repointing them recolours
      the text, links and focus rings. */
@@ -647,12 +652,42 @@
     container: page / inline-size;
   }
 
+  /* --- A section folded to one line: its name, a word about it and a chevron --- */
+  .fold > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 1.5rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .fold > summary:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .fold > summary svg {
+    width: 1.25rem;
+    color: var(--muted-foreground);
+    transition: rotate 0.35s var(--ease-out-expo);
+  }
+
+  .fold[open] > summary svg {
+    rotate: 180deg;
+  }
+
   /* --- Articles --- */
   /* The title stands on a light tint of the note's colour, with its spine down the edge of the screen. */
   .note-cover {
     --ground: color-mix(in oklab, var(--tone) 14%, var(--background));
     @apply relative grid grid-cols-[minmax(0,1fr)] gap-2;
-    padding-block: 0.25rem clamp(1.25rem, 2.4vw, 2rem);
+    padding-block: 0.25rem clamp(1rem, 2.4vw, 2rem);
   }
 
   .note-cover::before {
@@ -664,20 +699,25 @@
   }
 
   .note-cover .page-title {
-    max-width: 26ch;
+    width: fit-content;
+    max-width: min(26ch, 100%);
     font-size: clamp(min(2rem, 12vw), 3.4vw, 3rem);
   }
 
   .note-cover-intro {
     max-width: 45rem;
-    font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+    font-size: clamp(1rem, 1.3vw, 1.1875rem);
     line-height: 1.45;
     text-wrap: pretty;
   }
 
   /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. */
   .post-column {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-8;
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  }
+
+  .toc-disclosure > summary {
+    column-gap: 0.75rem;
   }
 
   .toc-rail {
@@ -710,9 +750,26 @@
   }
 
   /* The contents rail. The section in view stands out in the note's colour. */
+  .toc-list {
+    @apply relative border-l-4;
+  }
+
+  /* One marker for the whole rail, placed by the script in TableOfContents.astro, so it slides. */
+  .toc-list::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -4px;
+    width: 4px;
+    height: var(--marker-height, 0);
+    background: var(--tone);
+    translate: 0 var(--marker-top, 0);
+    transition: translate 0.45s var(--ease-out-expo), height 0.45s var(--ease-out-expo);
+  }
+
   .toc-link {
-    @apply block border-l-4 py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
-    transition: color 0.2s ease, border-color 0.2s ease;
+    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
+    transition: color 0.2s ease;
   }
 
   .toc-sub > .toc-link {
@@ -721,7 +778,6 @@
 
   .toc-link[aria-current="location"] {
     @apply text-foreground;
-    border-color: var(--tone);
   }
 
   /* Older/Newer: the notes either side, each with its spine on the edge it opens from. */
@@ -730,9 +786,15 @@
   }
 
   .post-nav-cell {
+    --tint: 14%;
     @apply grid min-w-0 content-start gap-2 border-l-[0.625rem] p-4 wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring;
     border-color: var(--tone);
-    background: color-mix(in oklab, var(--tone) 14%, var(--background));
+    background: color-mix(in oklab, var(--tone) var(--tint), var(--background));
+    transition: background-color var(--motion-hover) ease;
+  }
+
+  .post-nav-cell:hover {
+    --tint: 22%;
   }
 
   @container page (min-width: 38rem) {
@@ -762,17 +824,24 @@
     @apply grid grid-cols-[minmax(0,1fr)] border-t;
   }
 
+  /* On a phone the photograph sits beside the title alone, and everything after takes the full width. */
   .post-row {
-    --photo: min(5.5rem, 26cqi);
-    @apply relative grid min-w-0 gap-x-[clamp(1rem,2.4vw,2rem)] border-b py-4 wrap-anywhere sm:py-5;
+    --photo: min(5rem, 26cqi);
+    @apply relative grid min-w-0 gap-x-4 gap-y-2 border-b pt-4 pb-2 wrap-anywhere;
     grid-template-columns: var(--photo) minmax(0, 1fr);
   }
 
   .post-row-text {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5;
+    display: contents;
   }
 
+  .post-row-text > :not(.post-row-title) {
+    grid-column: 1 / -1;
+  }
+
+  /* As wide as its words, so it keeps its shape on the way to the article's heading. */
   .post-row-title {
+    @apply w-fit self-center;
     font-size: clamp(min(1.375rem, 8vw), 1.8vw, 1.625rem);
     line-height: 1.15;
   }
@@ -813,11 +882,12 @@
   .note-photo img {
     @apply absolute inset-0 size-full object-cover;
     clip-path: inset(0 0 0 0.5rem);
-    transition: clip-path 0.45s var(--ease-out-expo);
+    transition: clip-path 0.45s var(--ease-out-expo), scale 0.7s var(--ease-out-expo);
   }
 
   .post-row:hover .note-photo img {
     clip-path: inset(0 0 0 1rem);
+    scale: 1.03;
   }
 
   /* A note without a photograph keeps its spine alone, and its text takes the row. */
@@ -837,6 +907,11 @@
   @container page (min-width: 45rem) {
     .post-row {
       --photo: 13rem;
+      @apply gap-x-[clamp(1rem,2.4vw,2rem)] py-5;
+    }
+
+    .post-row-text {
+      @apply grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5;
     }
 
     .note-photo {
@@ -858,6 +933,12 @@
 
   .tag-link:hover {
     text-decoration-color: currentColor;
+  }
+
+  /* The tag whose page this is. */
+  .tag-link[aria-current="page"] {
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: 2px;
   }
 
   .tag-link svg {
@@ -1319,28 +1400,73 @@ main:has(> article > .note-cover) {
   padding-top: 0;
 }
 
-/* A note keeps its colour between pages: its spine or photograph grows into the cover of its article. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-note] {
-    view-transition-name: var(--note);
-    view-transition-class: note;
+  /* Folded sections open and close smoothly where the browser can animate to their natural height. */
+  .fold {
+    interpolate-size: allow-keywords;
   }
 
-  ::view-transition-group(.note) {
-    animation-duration: 0.42s;
+  .fold::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 0.4s var(--ease-out-expo),
+      opacity 0.25s ease,
+      content-visibility 0.4s allow-discrete;
+  }
+
+  .fold[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+
+  /* The note being followed, as marked by src/lib/note-transition.ts: its picture grows into the cover of
+     its article, and its title becomes the heading. */
+  [data-note][data-travels] {
+    view-transition-name: note;
+  }
+
+  [data-note-title][data-travels] {
+    view-transition-name: var(--title-name, note-title);
+  }
+
+  ::view-transition-group(note),
+  ::view-transition-group(note-title) {
+    animation-duration: 0.46s;
     animation-timing-function: var(--ease-out-expo);
   }
 
-  ::view-transition-old(.note),
-  ::view-transition-new(.note) {
+  ::view-transition-old(note),
+  ::view-transition-new(note) {
     height: 100%;
     object-fit: cover;
     object-position: 0 0;
   }
 
   /* Only the outgoing picture: clipping the incoming cover would trim its edge-to-edge ground. */
-  ::view-transition-old(.note) {
+  ::view-transition-old(note) {
     overflow: clip;
+  }
+
+  /* One copy of the title makes the trip. The two pages may wrap it differently, and both at once blur.
+     It fits inside the moving box, so its letters grow without stretching or spilling out. */
+  ::view-transition-new(note-title) {
+    height: 100%;
+    object-fit: contain;
+    object-position: 0 0;
+    animation: none;
+  }
+
+  ::view-transition-old(note-title) {
+    animation: none;
+    opacity: 0;
+  }
+
+  /* With nowhere to go, it leaves with its page. */
+  ::view-transition-old(note-title):only-child {
+    animation: revert-layer;
+    opacity: revert-layer;
   }
 }
 

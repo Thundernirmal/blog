@@ -119,9 +119,9 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 ### 7.2 Home
 
 - Hero: site name, tagline, “Read the latest” and “All N articles”, centred against the shelf.
-- Shelf: the newest 4 published posts as books in their own colours. A spine's height follows the note's length. Pointing at or focusing a spine opens its cover, with the photograph, title, date, and reading time; the newest is open at rest. On phones, and wherever enlarged text leaves no room, the books lie in a pile.
+- Shelf: the newest 4 published posts as books, each a light tint of its own colour with a solid edge. A spine's height follows the note's length. Pointing at or focusing a spine opens its cover, with the photograph, title, date, and reading time; the newest is open at rest. On phones, and wherever enlarged text leaves no room, the books lie in a pile.
 - A post without a `heroImage` gets a plain cover in its colour with its description.
-- “Inside the notes”: one folded line that opens to the shelf posts' level-2 headings, each linked to its section.
+- “Inside the notes”: one folded line that opens to the shelf posts' level-2 headings, each linked to its section. It stays open when the reader comes back from one.
 - “Browse by topic”: up to 8 tags, the most used first, and a link to all of them.
 - A compact mauve strip with the RSS address, a copy button, and the Medium link. Where the clipboard refuses, the same full address is selected instead.
 - No newsletter or decorative dashboard statistics. The reasons for the site live on About.
@@ -129,7 +129,7 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 ### 7.3 Blog archive
 
 - Page title and short description.
-- Reverse chronological, one-column ruled list. Each row has a small photograph with the note's colour along its edge, the title, description, date, reading time, and up to 3 tags. The whole row opens the article.
+- Reverse chronological, one-column ruled list. Each row has a small photograph with the note's colour along its edge, the title, description, date, reading time, and up to 3 tags. On phones only the title sits beside the photograph; the rest takes the full width. The whole row opens the article. A tag page lists its own tag first.
 - A post without a `heroImage` keeps the colour edge, and its text takes the full row.
 - Pagination uses real links with previous/next labels and `aria-current` for the active page.
 - Empty state is implemented with the shadcn `Empty` component if filters/content ever produce no posts.
@@ -137,10 +137,11 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 ### 7.4 Article
 
 - A short cover across the page: a light tint of the note's colour with a solid spine at the screen edge. It holds an “All articles” link, the one `<h1>`, description, publication date, reading time, and optional update date.
-- Migrated posts show a neutral provenance callout linking to the original Medium story. Because the posts are older, the callout also notes that technical details may have changed.
+- Migrated posts open with one quiet line: the year of publication, that details may have changed, and a link to the original Medium story.
 - Reading column targets `65–72ch`; surrounding layout remains within the 1600px site shell.
 - Desktop: article body plus a sticky TOC rail when there are at least 3 level-2/3 headings.
-- Mobile/tablet: TOC becomes a native `<details>` disclosure above the body.
+- Mobile/tablet: TOC becomes a native `<details>` disclosure above the body, one line high, naming the section in view.
+- At 320×800 the article text starts within the first screen.
 - Heading anchors receive `scroll-margin-top`; focus/target states remain visible below the sticky header.
 - Figures preserve images, useful alt text, captions, and source attribution.
 - Code blocks use the Catppuccin syntax theme of the page's flavour, visible language/title where available, horizontal overflow, and an accessible copy action.
@@ -177,7 +178,7 @@ Copy the semantic token mapping from `zsh-web`. Latte is the light flavour, with
 - Primary/focus: `mauve` (`#cba6f7`).
 - Border/input: `surface1` (`#45475a`).
 - Radius: `0`. Corners are square throughout.
-- `tone`: each post names one accent, which `[data-tone]` exposes as `--tone` for its spine, cover, list rows, and search results. Neighbouring posts should not share one.
+- `tone`: each post names one accent, which `[data-tone]` exposes as `--tone` for edges, tints, and underlines. Text on or near one stays in ink. Neighbouring posts should not share one.
 
 Article-specific semantic accents use existing Catppuccin values, not raw Tailwind colors: links/anchors mauve, informational callouts blue, warnings peach/yellow, and destructive states red.
 
@@ -205,7 +206,9 @@ The implementation must run `npx shadcn@latest docs` for every selected componen
 - No animation in the article body.
 - No `transition: all`.
 - Global `prefers-reduced-motion: reduce` fallback matches `zsh-web`.
-- Astro's client router carries navigation. A note's photograph or spine grows into its article cover in a view transition, and reduced motion removes it.
+- Astro's client router carries navigation. The photograph, book, or Older/Newer cell that was followed grows into its article cover in a view transition, and its title becomes the heading; Back returns it.
+- Folded sections open smoothly where the browser can animate to their natural height, and one marker slides along the contents rail.
+- Reduced motion removes all of these.
 
 ## 9. Content Model
 

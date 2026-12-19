@@ -1,5 +1,5 @@
 ---
-import { ChevronDownIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, CopyIcon } from 'lucide-react';
 import { render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import NotePhoto from '@/components/blog/NotePhoto.astro';
@@ -57,7 +57,7 @@ const structuredData = {
       <ol class="shelf" aria-label="Latest articles" style={`--count: ${shelf.length}`}>
         {shelf.map((post, index) => (
           <li data-tone={post.data.tone} style={`--length: ${(words(post.body) / longest).toFixed(2)}`}>
-            <a class="shelf-note tone-ground" href={getPostUrl(post)} data-note style={`--note: note-${getPostSlug(post)}`}>
+            <a class="shelf-note" href={getPostUrl(post)} data-note={getPostSlug(post)}>
               <span class="shelf-cover">
                 {post.data.heroImage && (
                   <span class="shelf-photo">
@@ -65,7 +65,7 @@ const structuredData = {
                   </span>
                 )}
                 <span class="shelf-plate">
-                  <span class="shelf-title display">{post.data.title}</span>
+                  <span class="shelf-title display" data-note-title={getPostSlug(post)}>{post.data.title}</span>
                   <span class="shelf-meta">{formatDate(post.data.publishedAt)} · {getPostReadingTime(post)} min read</span>
                   {!post.data.heroImage && <span class="shelf-text">{post.data.description}</span>}
                 </span>
@@ -92,7 +92,7 @@ const structuredData = {
   {sectionCount > 0 && (
     <section class="home-section" aria-labelledby="home-inside">
       {/* One line until asked for, like Shell's "What they change". */}
-      <details class="inside">
+      <details class="fold inside" data-keep-open>
         <summary>
           <h2 id="home-inside" class="section-title">Inside the notes</h2>
           <span class="inside-claim">Jump straight to any of {sectionCount} sections.</span>
@@ -107,6 +107,9 @@ const structuredData = {
           ))}
         </dl>
       </details>
+      {/* After a full load, such as a reload, this opens it before the router restores the scroll position.
+          Navigation within the site is handled in src/lib/fold-state.ts. */}
+      <script is:inline>if (history.state?.foldOpen) document.querySelector('[data-keep-open]').open = true;</script>
     </section>
   )}
 
@@ -125,7 +128,7 @@ const structuredData = {
     <h2 id="home-feed">RSS feed</h2>
     <a class="home-feed-address" href="/rss.xml" data-feed-url>{feedUrl}</a>
     <button type="button" class="home-feed-copy" data-feed-copy={feedUrl}>
-      <CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
+      <span class="home-feed-icon"><CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><CheckIcon size={16} strokeWidth={2} aria-hidden="true" /></span><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
     </button>
     <span class="sr-only" role="status" data-feed-status></span>
     <TextLink href={SITE.mediumUrl} external>Also on Medium</TextLink>
@@ -149,10 +152,12 @@ const structuredData = {
       copied = false;
       getSelection()?.selectAllChildren(address);
     }
+    button.toggleAttribute('data-copied', copied);
     label.textContent = copied ? 'Copied' : 'Selected';
     status.textContent = copied ? 'Feed address copied.' : 'The clipboard is unavailable. The feed address is selected, so you can copy it yourself.';
     clearTimeout(reset);
     reset = window.setTimeout(() => {
+      button.removeAttribute('data-copied');
       label.textContent = 'Copy';
       status.textContent = '';
     }, 3000);

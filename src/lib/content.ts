@@ -37,11 +37,18 @@ export function getTagCounts(posts: BlogPost[]) {
  * first, so one post's tags don't crowd out the rest.
  */
 export function getFeaturedTags(posts: BlogPost[], limit: number) {
-  const place = (tag: string) => Math.min(...posts.map((post) => post.data.tags.indexOf(tag)).filter((index) => index >= 0));
-  return getTagCounts(posts)
-    .sort((first, second) => second.count - first.count || place(first.tag) - place(second.tag))
+  const ranks = new Map<string, { count: number; place: number }>();
+  for (const { data } of posts) {
+    data.tags.forEach((tag, index) => {
+      const rank = ranks.get(tag);
+      ranks.set(tag, { count: (rank?.count ?? 0) + 1, place: Math.min(rank?.place ?? index, index) });
+    });
+  }
+  return [...ranks]
+    .sort(([firstTag, first], [secondTag, second]) =>
+      second.count - first.count || first.place - second.place || firstTag.localeCompare(secondTag))
     .slice(0, limit)
-    .map(({ tag }) => tag);
+    .map(([tag]) => tag);
 }
 
 export function getPostNeighbors(posts: BlogPost[], current: BlogPost) {

@@ -1,7 +1,7 @@
 ---
 import { ArrowLeftIcon, ArrowUpRightIcon, InfoIcon } from 'lucide-react';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import PostMeta from '@/components/blog/PostMeta.astro';
 import TagList from '@/components/blog/TagList.astro';
 import TableOfContents from '@/components/blog/TableOfContents.astro';
@@ -58,15 +58,15 @@ const socialImage = post.data.heroImage;
   author={SITE.authorUrl}
   structuredData={structuredData}
 >
-  <article class="grid min-w-0 gap-7 sm:gap-10" data-pagefind-body data-tone={post.data.tone}>
-    <header class="note-cover full-bleed" data-note style={`--note: note-${getPostSlug(post)}`} data-pagefind-meta={`tone:${post.data.tone}`}>
+  <article class="grid min-w-0 gap-3 sm:gap-10" data-pagefind-body data-tone={post.data.tone}>
+    <header class="note-cover full-bleed" data-note={getPostSlug(post)} data-pagefind-meta={`tone:${post.data.tone}`}>
       <nav aria-label="Breadcrumb" data-pagefind-ignore>
         <a class="text-link breadcrumb-link" href="/blog/">
           <ArrowLeftIcon className="size-3.5 shrink-0" size={14} strokeWidth={2} aria-hidden="true" />
           All articles
         </a>
       </nav>
-      <h1 class="display page-title text-balance" data-pagefind-meta="title">{post.data.title}</h1>
+      <h1 class="display page-title text-balance" data-note-title={getPostSlug(post)} data-pagefind-meta="title">{post.data.title}</h1>
       <p class="note-cover-intro" data-pagefind-meta="description">{post.data.description}</p>
       <PostMeta publishedAt={post.data.publishedAt} updatedAt={post.data.updatedAt} readingMinutes={getPostReadingTime(post)} />
     </header>
@@ -74,16 +74,15 @@ const socialImage = post.data.heroImage;
     {/* The contents rail comes first, then the text's column; notes, prose and footer share that column. */}
     <div class="post-column">
       <TableOfContents headings={headings} />
-      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-7 sm:gap-8">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 sm:gap-8">
         {(post.data.originalUrl || post.data.archived) && (
           <div data-pagefind-ignore>
-            <Alert role="note">
+            <Alert role="note" className="border-0 bg-transparent p-0">
               <InfoIcon aria-hidden="true" />
-              <AlertTitle>From the Archive</AlertTitle>
               <AlertDescription>
-                This article was originally published in {post.data.publishedAt.getUTCFullYear()}. Some technical details may have changed.
+                Published in {post.data.publishedAt.getUTCFullYear()}; some details may have changed.
                 {post.data.originalUrl && (
-                  <> <a href={post.data.originalUrl}>Read the original on Medium<ArrowUpRightIcon className="external-icon ml-0.5 inline align-[-0.125em]" size={14} strokeWidth={2} aria-hidden="true" /></a>.</>
+                  <> <a href={post.data.originalUrl}>Read it on Medium<ArrowUpRightIcon className="external-icon ml-0.5 inline align-[-0.125em]" size={14} strokeWidth={2} aria-hidden="true" /></a></>
                 )}
               </AlertDescription>
             </Alert>

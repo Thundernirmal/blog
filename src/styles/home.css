@@ -1,6 +1,8 @@
 /* The home page only. Section names, spacing, dividers and the closing full-colour ground follow
    nirmalkatariya.com and Shell; the shelf is this site's own. */
 main:has(> .home-opening) {
+  display: flex;
+  flex-direction: column;
   gap: 0;
   padding-block: 0;
 }
@@ -43,6 +45,7 @@ main:has(> .home-opening) {
    On a phone the notes lie in a pile: the newest on top with its photograph, the others showing
    their spines. With room they stand side by side, and pointing at one opens its cover. */
 .shelf {
+  --edge: 0.5rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
@@ -56,9 +59,17 @@ main:has(> .home-opening) {
   position: relative;
   display: block;
   overflow: hidden;
-  /* The books stand on full colour, so their focus ring takes the page's ink rather than a token
-     they repoint. Set at rest, so it never fades in from that token. */
-  outline-color: var(--ink);
+  background: color-mix(in oklab, var(--tone) var(--book-tint), var(--background));
+}
+
+/* The same solid edge as on the article's cover and in the lists. */
+.shelf-note::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: var(--edge);
+  background: var(--tone);
 }
 
 .shelf-cover {
@@ -83,12 +94,13 @@ main:has(> .home-opening) {
 .shelf-plate {
   display: grid;
   gap: 0.375rem;
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 1rem 0.875rem calc(var(--edge) + 0.875rem);
   overflow-wrap: anywhere;
 }
 
 .shelf-title {
   font-size: 1.25rem;
+  width: fit-content;
   line-height: 1.12;
   text-wrap: balance;
 }
@@ -120,7 +132,7 @@ main:has(> .home-opening) {
 
 @container page (min-width: 56rem) {
   .home-opening {
-    grid-template-columns: minmax(24rem, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(24rem, 1fr) minmax(0, 1.2fr);
   }
 
   .shelf {
@@ -130,8 +142,8 @@ main:has(> .home-opening) {
     display: flex;
     align-items: end;
     gap: var(--gap);
-    height: clamp(20rem, 26vw, 25rem);
-    border-bottom: 0.25rem solid var(--foreground);
+    height: clamp(19rem, 24vw, 23rem);
+    border-bottom: 2px solid var(--foreground);
   }
 
   /* A closed book is as tall as its note is long. An open one is pulled out to full height. */
@@ -161,6 +173,21 @@ main:has(> .home-opening) {
     aspect-ratio: auto;
   }
 
+  /* As a book opens, its photograph settles back and its plate slides in from the spine. */
+  .shelf-photo img {
+    scale: 1.08;
+    transition: scale 0.9s var(--ease-out-expo);
+  }
+
+  .shelf-plate > * {
+    translate: 1.25rem 0;
+    transition: translate 0.6s var(--ease-out-expo);
+  }
+
+  .shelf-plate > :nth-child(2) {
+    transition-delay: 40ms;
+  }
+
   /* A note without a photograph has a plain cover in its own colour, with its description. */
   .shelf-cover:not(:has(.shelf-photo)) {
     grid-template-rows: minmax(0, 1fr);
@@ -173,10 +200,12 @@ main:has(> .home-opening) {
   }
 
   .shelf-plate {
-    padding: 0.875rem 1.25rem 1rem;
+    padding: 0.875rem 1.25rem 1rem calc(var(--edge) + 1rem);
   }
 
+  /* Only an open book's title travels to the next page: a closed one would show its hidden cover's. */
   .shelf li .shelf-title {
+    --title-name: none;
     font-size: clamp(1.375rem, 1.9vw, 1.75rem);
   }
 
@@ -188,7 +217,7 @@ main:has(> .home-opening) {
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1.125rem 0 0.875rem;
+    padding: 1.125rem 0 0.875rem var(--edge);
     writing-mode: vertical-rl;
     text-orientation: sideways;
     font-weight: 500;
@@ -223,13 +252,24 @@ main:has(> .home-opening) {
     .shelf-spine {
       opacity: 0;
     }
+
+    .shelf-photo img {
+      scale: 1;
+    }
+
+    .shelf-plate > * {
+      translate: 0;
+    }
+
+    .shelf-title {
+      --title-name: note-title;
+    }
   }
 }
 
 .shelf-note:focus-visible {
   z-index: 1;
-  outline-width: 3px;
-  outline-style: solid;
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
 
@@ -252,34 +292,13 @@ main:has(> .home-opening) {
   padding-block: clamp(0.5rem, 1.2vw, 1rem);
 }
 
-.inside summary {
-  display: grid;
+/* On a phone the claim drops to a second line, under the name. */
+.inside > summary {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.25rem 1.5rem;
-  min-height: 2.75rem;
-  cursor: pointer;
-  list-style: none;
 }
 
-.inside summary::-webkit-details-marker {
-  display: none;
-}
-
-.inside summary:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 3px;
-}
-
-.inside summary svg {
+.inside > summary svg {
   grid-area: 1 / 2;
-  width: 1.25rem;
-  color: var(--muted-foreground);
-  transition: rotate var(--motion-hover) ease;
-}
-
-.inside[open] summary svg {
-  rotate: 180deg;
 }
 
 .inside-claim {
@@ -297,7 +316,7 @@ main:has(> .home-opening) {
   margin-top: 0.75rem;
 }
 
-/* Each note's sections flow on after its name, in its colour. */
+/* Each note's sections flow on after its name, underlined in its colour. */
 .inside dl > div {
   display: flex;
   flex-wrap: wrap;
@@ -320,16 +339,14 @@ main:has(> .home-opening) {
   align-items: center;
   min-height: 2.75rem;
   overflow-wrap: anywhere;
-  color: var(--tone);
   text-decoration: underline;
-  text-decoration-color: transparent;
+  text-decoration-color: var(--tone);
   text-underline-offset: 0.3em;
   outline: none;
-  transition: text-decoration-color var(--motion-hover) ease;
 }
 
 .inside dd a:hover {
-  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
 }
 
 .inside dd a:focus-visible {
@@ -337,18 +354,20 @@ main:has(> .home-opening) {
 }
 
 @container page (min-width: 45rem) {
-  .inside summary {
+  .inside > summary {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .inside summary svg {
+  .inside > summary svg {
     grid-area: 1 / 3;
   }
 }
 
 /* --- Feed --- */
+/* On a screen taller than the page, the spare room goes above the strip, which stays on the footer. */
 .home-feed {
   display: flex;
+  margin-top: auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 1.25rem;
@@ -377,11 +396,30 @@ main:has(> .home-opening) {
 .home-feed-copy {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding-inline: 0.875rem;
+  /* Room for its longest word, so the strip holds still when the label changes. */
+  min-width: 7.25rem;
+  padding-inline: 0.75rem;
   border: 1px solid var(--input);
   font-weight: 600;
+}
+
+/* The copy icon turns into a tick. */
+.home-feed-icon {
+  display: grid;
+}
+
+.home-feed-icon svg {
+  grid-area: 1 / 1;
+  transition: scale 0.3s var(--ease-spring), opacity 0.15s ease;
+}
+
+.home-feed-copy:not([data-copied]) svg:last-child,
+.home-feed-copy[data-copied] svg:first-child {
+  scale: 0.4;
+  opacity: 0;
 }
 
 .home-feed-copy:hover {
