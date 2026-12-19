@@ -520,6 +520,34 @@ test('the table of contents uses the right responsive control', async ({ page })
   }
 });
 
+test('a section chosen from the phone contents list lands just below the header', async ({ page }) => {
+  // With motion on, as the list folding away is what once carried the heading out of view.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const id of ['timeline', 'wsl-1-vs-wsl-2']) {
+      await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+      const disclosure = page.locator('details[data-table-of-contents]');
+      await disclosure.locator('summary').click();
+      const link = disclosure.locator(`a[href="#${id}"]`);
+      await expect(link).toBeVisible();
+      // Wait for the list to finish unfolding, as a reader choosing from it would.
+      await disclosure.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+      await expect(disclosure).not.toHaveAttribute('open');
+      const gap = () => page.evaluate((target) => document.getElementById(target)!.getBoundingClientRect().top
+        - document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom, id);
+      // Settled: in place, and still there once everything has stopped moving.
+      await expect.poll(gap, { message: `${id} at ${width}px` }).toBeLessThanOrEqual(40);
+      await page.waitForTimeout(700);
+      const settled = await gap();
+      expect(settled, `${id} at ${width}px`).toBeGreaterThanOrEqual(8);
+      expect(settled, `${id} at ${width}px`).toBeLessThanOrEqual(40);
+    }
+  }
+});
+
 test('the table of contents highlights the section in view', async ({ page }) => {
   await page.goto('/blog/windows-subsystem-for-linux-wsl/');
   const tableOfContents = (page.viewportSize()?.width ?? 0) < 1024

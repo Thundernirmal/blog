@@ -132,7 +132,14 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
     const updateFromLinkClick = (event: Event) => {
       const link = event.currentTarget as HTMLAnchorElement;
       setActiveHeading(decodeURIComponent(link.hash.slice(1)));
-      link.closest('details')?.removeAttribute('open');
+      const disclosure = link.closest('details');
+      if (!disclosure?.open) return;
+      // Closed at once rather than animated: the browser measures where the heading is right after this
+      // click, and a list still folding away above it would carry the heading out of view.
+      disclosure.setAttribute('data-instant', '');
+      disclosure.open = false;
+      void disclosure.offsetHeight;
+      disclosure.removeAttribute('data-instant');
     };
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
