@@ -121,7 +121,7 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 - Hero: site name, tagline, “Read the latest” and “All N articles”, centred against the shelf.
 - Shelf: the newest 4 published posts as books, each a light tint of its own colour with a solid edge. A spine's height follows the note's length. Pointing at or focusing a spine opens its cover, with the photograph, title, date, and reading time; the newest is open at rest. On phones, and wherever enlarged text leaves no room, the books lie in a pile.
 - A post without a `heroImage` gets a plain cover in its colour with its description.
-- “Inside the notes”: one folded line that opens to the shelf posts' level-2 headings, each linked to its section. It stays open when the reader comes back from one.
+- “Inside the notes”: each shelf post's title, then its level-2 headings in the post's colour, each linked to its section. A post shows at most six and a link to the rest, or all seven when only one would be left over; a “References” heading is left out. Beside the list, a panel shows the picture and opening words of the section pointed at or focused. Touch screens and narrow windows leave the panel out.
 - “Browse by topic”: up to 8 tags, the most used first, and a link to all of them.
 - A compact mauve strip with the RSS address, a copy button, and the Medium link. Where the clipboard refuses, the same full address is selected instead.
 - No newsletter or decorative dashboard statistics. The reasons for the site live on About.
