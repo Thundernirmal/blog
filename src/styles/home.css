@@ -386,7 +386,7 @@ main:has(> .home-opening) {
 
 @container page (min-width: 40rem) {
   .inside dl > div {
-    grid-template-columns: 13rem repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 13rem) repeat(2, minmax(0, 1fr));
     column-gap: 1.75rem;
   }
 
@@ -407,7 +407,7 @@ main:has(> .home-opening) {
 @media (hover: hover) {
   @container page (min-width: 68rem) {
     .inside {
-      grid-template-columns: minmax(0, 1fr) 23rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 23rem);
     }
 
     .inside-look {
