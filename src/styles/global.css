@@ -355,15 +355,15 @@
 
   /* Each note has one colour, named in its frontmatter after its own photograph. It is the flavour's own
      accent, for edges, tints and underlines only: Latte's are too light for text, so words on or near one
-     stay in ink. */
-  [data-tone="pink"] { --tone: var(--ctp-pink); }
-  [data-tone="yellow"] { --tone: var(--ctp-yellow); }
-  [data-tone="peach"] { --tone: var(--ctp-peach); }
-  [data-tone="red"] { --tone: var(--ctp-red); }
-  [data-tone="green"] { --tone: var(--ctp-green); }
-  [data-tone="teal"] { --tone: var(--ctp-teal); }
-  [data-tone="blue"] { --tone: var(--ctp-blue); }
-  [data-tone="mauve"] { --tone: var(--ctp-mauve); }
+     stay in ink. --tone-ink is the same colour made readable, for the section names on the home page. */
+  [data-tone="pink"] { --tone: var(--ctp-pink); --tone-ink: var(--tone-pink); }
+  [data-tone="yellow"] { --tone: var(--ctp-yellow); --tone-ink: var(--tone-yellow); }
+  [data-tone="peach"] { --tone: var(--ctp-peach); --tone-ink: var(--tone-peach); }
+  [data-tone="red"] { --tone: var(--ctp-red); --tone-ink: var(--tone-red); }
+  [data-tone="green"] { --tone: var(--ctp-green); --tone-ink: var(--tone-green); }
+  [data-tone="teal"] { --tone: var(--ctp-teal); --tone-ink: var(--tone-teal); }
+  [data-tone="blue"] { --tone: var(--ctp-blue); --tone-ink: var(--tone-blue); }
+  [data-tone="mauve"] { --tone: var(--ctp-mauve); --tone-ink: var(--tone-mauve); }
 
   /* A full-colour ground. Everything on it reads its colours from tokens, so repointing them recolours
      the text, links and focus rings. */

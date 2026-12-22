@@ -737,61 +737,91 @@ test('phones stack the shelf into a pile with one photograph at most', async ({ 
   }
 });
 
-test('the folded sections open to links that each reach a heading that exists', async ({ page, request }) => {
+test('the home page lists what each note covers, with links that reach a heading that exists', async ({ page, request }) => {
   await page.goto('/');
-  const links = page.locator('.inside dd a');
-  const count = await links.count();
-  test.skip(count === 0, 'No article has sections');
-  await expect(links.first()).toBeHidden();
-  const summary = page.locator('.inside summary');
-  await expect(summary).toContainText(`any of ${count} sections`);
-  await summary.focus();
-  await page.keyboard.press('Enter');
-  await expect(links.first()).toBeVisible();
-  const hrefs = await links.evaluateAll((items) => items.map((link) => link.getAttribute('href')!));
-  for (const path of new Set(hrefs.map((href) => href.split('#')[0]!))) {
+  const notes = page.locator('.inside dl > div');
+  test.skip(await notes.count() === 0, 'No article has sections');
+  const paths = new Map(publishedPosts().map(({ title, path }) => [title, path]));
+  for (const note of await notes.all()) {
+    const title = note.locator('dt a');
+    const path = paths.get((await title.textContent())!)!;
+    await expect(title).toHaveAttribute('href', path);
     const html = await (await request.get(path)).text();
-    for (const href of hrefs.filter((item) => item.startsWith(`${path}#`))) expect(html, href).toContain(`id="${href.split('#')[1]}"`);
+    const hrefs = await note.locator('[data-section]').evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
+    expect(hrefs.length).toBeGreaterThan(0);
+    // A long note stops at six and links to the rest; one over is shown rather than hidden behind "1 more".
+    expect(hrefs.length).toBeLessThanOrEqual(7);
+    const more = note.locator('.inside-more a');
+    if (await more.count() > 0) {
+      expect(hrefs).toHaveLength(6);
+      await expect(more).toHaveAttribute('href', path);
+      await expect(more).toHaveText(/^([2-9]|\d{2,}) more sections in /);
+    }
+    for (const href of hrefs) {
+      expect(href.split('#')[0]).toBe(path);
+      expect(html, href).toContain(`id="${href.split('#')[1]}"`);
+    }
+  }
+  for (const link of await page.locator('.inside dl a').all()) {
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
 
-test('Back returns to the section link that was followed, with the sections still unfolded', async ({ page }) => {
+test('pointing at or tabbing to a section shows a look inside it, and nothing moves', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1200);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const links = page.locator('[data-section]');
+  test.skip(await links.count() < 2, 'Needs two sections');
+  const panel = page.locator('.inside-look');
+  const shown = panel.locator('[data-look]:visible');
+  await expect(shown).toHaveCount(1);
+  // Only the picture on show has loaded until someone points at a section.
+  await expect(panel.locator('img:visible')).toHaveCount(await shown.locator('img').count());
+  await links.first().scrollIntoViewIfNeeded();
+  const size = (await panel.boundingBox())!;
+
+  for (const link of await links.all()) {
+    await link.hover();
+    await expect(shown).toHaveCount(1);
+    await expect(shown.locator('.inside-name')).toHaveText((await link.textContent())!);
+    await expect(shown.locator('.inside-opening')).toHaveText(/\w{2}/);
+    const { width, height } = (await panel.boundingBox())!;
+    expect(Math.abs(width - size.width) + Math.abs(height - size.height)).toBeLessThan(1);
+  }
+  // Focus wins, even though reaching it scrolls other sections under the resting pointer.
+  await page.locator('.inside dt a').first().focus();
+  await page.keyboard.press('Tab');
+  await expect(links.first()).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(shown.locator('.inside-name')).toHaveText((await links.first().textContent())!);
+});
+
+test('phones and touch screens leave the look inside a section out', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 640);
+  await page.goto('/');
+  await expect(page.locator('.inside-look')).toBeHidden();
+  await expect(page.locator('.inside-look img:visible')).toHaveCount(0);
+});
+
+test('Back returns to the section link that was followed', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 });
   await page.goto('/');
-  const sections = page.locator('details.inside');
-  const link = sections.locator('dd a').last();
+  const link = page.locator('[data-section]').last();
   test.skip(await link.count() === 0, 'No article has sections');
-  await sections.locator('summary').click();
   await link.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => scrollY);
   // The router notes the position once scrolling has settled.
   await expect.poll(() => page.evaluate(() => Math.abs((history.state?.scrollY ?? -9) - scrollY))).toBeLessThanOrEqual(1);
   const href = (await link.getAttribute('href'))!;
-
-  // Through the client router, and again after the article was loaded afresh.
-  for (const reload of [false, true]) {
-    await link.click();
-    await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
-    await expect(page.locator('article h1')).toBeVisible();
-    if (reload) await page.reload();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    // The address changes first; the page follows once it is fetched.
-    await expect(sections).toHaveAttribute('open', '', { timeout: 15_000 });
-    await expect(link).toBeInViewport();
-    expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(2);
-  }
-
-  // Folding it again sticks too, and a fresh visit always starts folded.
-  await page.reload();
-  await expect(sections).toHaveAttribute('open', '');
-  await page.locator('[data-site-header]').getByRole('link', { name: 'About', exact: true }).click();
-  await expect(page).toHaveURL(/\/about\/$/);
-  await page.locator('[data-site-header] a[href="/"]:visible').first().click();
+  await link.click();
+  await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
+  await expect(page.locator('article h1')).toBeVisible();
+  await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes" })).toBeVisible();
-  await expect(sections).not.toHaveAttribute('open');
+  await expect(link).toBeInViewport({ timeout: 15_000 });
+  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(2);
 });
 
 test('a tag page shows its own tag first on every article', async ({ page }) => {

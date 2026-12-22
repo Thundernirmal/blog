@@ -1,6 +1,6 @@
 ---
-import { CheckIcon, ChevronDownIcon, CopyIcon } from 'lucide-react';
-import { render } from 'astro:content';
+import { CheckIcon, CopyIcon } from 'lucide-react';
+import type { ImageMetadata } from 'astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import NotePhoto from '@/components/blog/NotePhoto.astro';
 import TagList from '@/components/blog/TagList.astro';
@@ -10,6 +10,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { SITE } from '@/config';
 import { formatDate } from '@/lib/dates';
 import { getFeaturedTags, getPostReadingTime, getPostSlug, getPostUrl, getPublishedPosts, getTagCounts } from '@/lib/content';
+import { getNoteSections } from '@/lib/sections';
 import '@/styles/home.css';
 
 const posts = await getPublishedPosts();
@@ -22,12 +23,23 @@ const words = (body = '') => body.split(/\s+/).length;
 const shelf = posts.slice(0, 4);
 const longest = Math.max(...shelf.map((post) => words(post.body)));
 
-// What each of them covers: its own section headings, linked straight to the section.
-const contents = await Promise.all(shelf.map(async (post) => {
-  const { headings } = await render(post);
-  return { post, sections: headings.filter(({ depth }) => depth === 2) };
-}));
-const sectionCount = contents.reduce((total, { sections }) => total + sections.length, 0);
+// What each of them covers: its own sections, linked straight to the heading.
+// A long note shows its first six and a link to the rest. One over is shown too, as "1 more" takes the same room.
+const SECTION_LIMIT = 6;
+const contents = (await Promise.all(shelf.map(async (post) => {
+  const all = await getNoteSections(post);
+  const sections = all.length > SECTION_LIMIT + 1 ? all.slice(0, SECTION_LIMIT) : all;
+  return { post, sections, more: all.length - sections.length };
+}))).filter(({ sections }) => sections.length > 0);
+const sections = contents.flatMap(({ post, sections }) => sections.map((section) => ({
+  ...section,
+  tone: post.data.tone,
+  isCover: section.picture !== undefined && section.picture.src === post.data.heroImage?.src,
+})));
+// The panel starts on a section that holds its note's cover photograph, else on any picture.
+const firstShown = sections.find(({ isCover }) => isCover) ?? sections.find(({ picture }) => picture) ?? sections[0];
+// Screenshots and diagrams are shown whole; photographs fill the frame.
+const isPhoto = ({ format, width, height }: ImageMetadata) => format !== 'png' && width / height > 1.2 && width / height < 2.2;
 
 const feedUrl = new URL('/rss.xml', SITE.url).href;
 const structuredData = {
@@ -89,27 +101,32 @@ const structuredData = {
     )}
   </header>
 
-  {sectionCount > 0 && (
+  {firstShown && (
     <section class="home-section" aria-labelledby="home-inside">
-      {/* One line until asked for, like Shell's "What they change". */}
-      <details class="fold inside" data-keep-open>
-        <summary>
-          <h2 id="home-inside" class="section-title">Inside the notes</h2>
-          <span class="inside-claim">Jump straight to any of {sectionCount} sections.</span>
-          <ChevronDownIcon aria-hidden="true" />
-        </summary>
+      <h2 id="home-inside" class="section-title">Inside the notes</h2>
+      {/* Laid out like Shell's list of commands: names on the left, and a look at the one pointed at. */}
+      <div class="inside" data-inside>
         <dl>
-          {contents.filter(({ sections }) => sections.length > 0).map(({ post, sections }) => (
+          {contents.map(({ post, sections, more }) => (
             <div data-tone={post.data.tone}>
-              <dt>{post.data.title}</dt>
-              {sections.map(({ slug, text }) => <dd><a href={`${getPostUrl(post)}#${slug}`}>{text}</a></dd>)}
+              <dt><a href={getPostUrl(post)}>{post.data.title}</a></dt>
+              {sections.map(({ name, url }) => <dd><a href={url} data-section>{name}</a></dd>)}
+              {more > 0 && <dd class="inside-more"><a href={getPostUrl(post)}>{more} more<span class="sr-only"> sections in {post.data.title}</span></a></dd>}
             </div>
           ))}
         </dl>
-      </details>
-      {/* After a full load, such as a reload, this opens it before the router restores the scroll position.
-          Navigation within the site is handled in src/lib/fold-state.ts. */}
-      <script is:inline>if (history.state?.foldOpen) document.querySelector('[data-keep-open]').open = true;</script>
+        {/* One look per section, in the order of the links and all in one place, so the panel is always as
+            tall as the longest. It repeats the article, so assistive technology skips it. */}
+        <div class="inside-look" aria-hidden="true">
+          {sections.map(({ name, opening, picture, tone, url }) => (
+            <div data-tone={tone} data-look data-shown={url === firstShown.url ? '' : undefined}>
+              {picture && <span class:list={['inside-picture', { 'is-whole': !isPhoto(picture) }]}><NotePhoto image={picture} widths={[480, 800]} sizes="24rem" /></span>}
+              <p class="inside-name">{name}</p>
+              <p class="inside-opening" set:html={opening} />
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   )}
 
@@ -136,6 +153,28 @@ const structuredData = {
 </BaseLayout>
 
 <script>
+  // The panel beside "Inside the notes" shows the section last pointed at or focused.
+  let pointer = { x: -9, y: -9 };
+  const showSection = (event: Event) => {
+    const { target } = event;
+    if (event instanceof PointerEvent) {
+      // Tabbing can scroll the list under a resting pointer; the section in focus then keeps the panel.
+      // Firefox rounds the position of a resting pointer differently from one time to the next.
+      const rested = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 1.5;
+      pointer = { x: event.clientX, y: event.clientY };
+      if (rested && document.activeElement?.matches('[data-section]:focus-visible')) return;
+    }
+    const link = target instanceof Element ? target.closest('[data-section]') : null;
+    const inside = link?.closest<HTMLElement>('[data-inside]');
+    if (!link || !inside) return;
+    // The other pictures load once someone starts looking.
+    inside.dataset.inside = 'used';
+    const index = [...inside.querySelectorAll('[data-section]')].indexOf(link);
+    inside.querySelectorAll('[data-look]').forEach((look, place) => look.toggleAttribute('data-shown', place === index));
+  };
+  document.addEventListener('pointerover', showSection);
+  document.addEventListener('focusin', showSection);
+
   // Copies the feed address. Where the clipboard refuses, the address is selected to copy by hand.
   let reset = 0;
   document.addEventListener('click', async (event) => {
