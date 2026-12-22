@@ -98,7 +98,6 @@ const links = [
 
 <script>
   import { navigate, type TransitionBeforeSwapEvent } from 'astro:transitions/client';
-  import { initFoldState } from '@/lib/fold-state';
   import { initMotion } from '@/lib/motion';
   import { initNavUnderline } from '@/lib/nav-underline';
   import { initNavigationStatus } from '@/lib/navigation-status';
@@ -109,7 +108,6 @@ const links = [
   initTheme();
   initMotion();
   initNoteTransition();
-  initFoldState();
   initNavUnderline();
 
   // Scope focus to this navigation. A cancelled shortcut must not affect a later Search visit.
