@@ -180,9 +180,10 @@ test('a browser that downloads the feed is not left loading', async ({ page }) =
   });
   await page.goto('/about/');
   for (const place of ['main', 'footer']) {
-    const download = page.waitForEvent('download');
+    // WebKit reports no download for a routed response, so wait for the browser's own request instead.
+    const opened = page.waitForResponse((response) => response.url().endsWith('/rss.xml') && response.request().isNavigationRequest());
     await page.locator(`${place} a[href="/rss.xml"]`).click();
-    await download;
+    await opened;
     await expect(page.locator('[data-navigation-pending]')).toHaveCount(0);
     await expect(status(page)).toBeEmpty();
     await expect(page).toHaveURL(/\/about\/$/);

@@ -16,7 +16,7 @@ const showBackToTop = !Astro.url.pathname.startsWith('/404');
         left alone on a row. Phones drop the dots for spacing, so no line starts with a stray "·";
         enlarged text can still wrap inside a group. */}
     <p class="flex flex-wrap items-center gap-x-4 sm:gap-x-2">
-      <span class="inline-flex items-center gap-x-2">© <span data-footer-year>{year}</span> <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
+      <span class="inline-flex items-center gap-x-2"><span>© <span data-footer-year>{year}</span></span> <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
       <span class="inline-flex flex-wrap items-center gap-x-4 sm:gap-x-2">
         <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl}>Source</a>
         <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl}>Medium</a>
