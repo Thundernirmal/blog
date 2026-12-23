@@ -1,5 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { XMLParser } from 'fast-xml-parser';
+import { MIN_INDEXABLE_TAG_POSTS, SITE } from '../../src/config';
+import { publishedPosts, tagCounts } from './posts';
+import { brokenLinks, builtPages, pageHead, sitemapEntries } from './site-files';
 
 // Contracts on the emitted HTML, headers and chunks. No browser engine changes
 // them, so they run once, in desktop Chromium.
@@ -78,4 +82,70 @@ test('a browser that cached an older Pagefind never pairs it with the current in
   const immutable = files.filter((file) => kept.some((pattern) => pattern.test(file)));
   expect(immutable.length).toBeGreaterThan(0);
   expect(immutable.filter((file) => !/_[\da-f]{7,}\.pf_(meta|index|fragment)$/.test(file))).toEqual([]);
+});
+
+test('every internal link, picture and anchor leads somewhere', () => {
+  const { broken, checked } = brokenLinks();
+  expect(broken).toEqual([]);
+  expect(checked).toBeGreaterThan(100);
+});
+
+test('the sitemap lists exactly the pages search engines may index, with the date each last changed', () => {
+  const entries = sitemapEntries();
+  const pages = builtPages();
+  expect([...entries.keys()].sort()).toEqual([...pages].filter(([, html]) => !pageHead(html).noindex).map(([path]) => path).sort());
+  for (const [tag, count] of tagCounts()) expect(entries.has(`/tags/${tag}/`), tag).toBe(count >= MIN_INDEXABLE_TAG_POSTS);
+
+  const changed = new Map(publishedPosts().map(({ path, tags }) => {
+    const { published, modified } = pageHead(pages.get(path)!);
+    return [path, { date: modified ?? published!, tags }];
+  }));
+  const newest = (tag?: string) => [...changed.values()].filter(({ tags }) => !tag || tags.includes(tag)).map(({ date }) => date).sort().at(-1);
+  for (const [path, { date }] of changed) expect(entries.get(path), path).toBe(date);
+  for (const path of ['/', '/blog/', '/tags/']) expect(entries.get(path), path).toBe(newest());
+  for (const [path, date] of entries) {
+    const tag = /^\/tags\/(.+)\/$/.exec(path)?.[1];
+    if (tag) expect(date, path).toBe(newest(tag));
+  }
+});
+
+test('each page names itself as canonical, and each article describes itself', () => {
+  const pages = builtPages();
+  for (const [path, html] of pages) expect(pageHead(html).canonical, path).toBe(`${SITE.url}${path}`);
+  for (const { path, title, tags } of publishedPosts()) {
+    const { structuredData, published, modified, tags: named } = pageHead(pages.get(path)!);
+    expect(named, path).toEqual(tags);
+    expect(structuredData, path).toHaveLength(1);
+    expect(structuredData[0], path).toMatchObject({
+      '@type': 'BlogPosting', headline: title, datePublished: published, dateModified: modified ?? published, mainEntityOfPage: `${SITE.url}${path}`,
+    });
+  }
+});
+
+test('the feed names its author and its own address the way feed readers expect', async () => {
+  const xml = await readFile('dist/rss.xml', 'utf8');
+  const { rss } = new XMLParser({ ignoreAttributes: false, isArray: (name) => name === 'item' }).parse(xml);
+  expect(rss['@_xmlns:dc']).toBe('http://purl.org/dc/elements/1.1/');
+  expect(rss.channel['atom:link']).toEqual({ '@_href': `${SITE.url}/rss.xml`, '@_rel': 'self', '@_type': 'application/rss+xml' });
+  for (const item of rss.channel.item) {
+    expect(item['dc:creator']).toBe(SITE.author);
+    // RSS allows only an email address here.
+    expect(item.author).toBeUndefined();
+  }
+  const stylesheet = /<\?xml-stylesheet href="([^"]+)"\?>/.exec(xml)?.[1];
+  expect(await readFile(`dist${stylesheet}`, 'utf8')).toContain('This is an RSS feed');
+});
+
+test('article pictures are sized to their column, and only a first one near the top loads at once', () => {
+  const pages = builtPages();
+  for (const { path } of publishedPosts()) {
+    const prose = pages.get(path)!.split('article-prose').at(-1)!;
+    const pictures = [...prose.matchAll(/<img [^>]*data-astro-image[^>]*>/g)];
+    pictures.forEach(({ 0: picture, index }, place) => {
+      expect(picture, path).toContain('sizes="(min-width: 64rem) 45rem, calc(100vw - 2rem)"');
+      const textBefore = prose.slice(0, index).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').length;
+      if (place > 0 || textBefore > 1000) expect(picture, path).toContain('loading="lazy"');
+      else if (textBefore < 350) expect(picture, path).toContain('loading="eager" fetchpriority="high"');
+    });
+  }
 });
