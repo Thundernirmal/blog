@@ -764,12 +764,6 @@
     }
   }
 
-  /* The measured height is missing, or 0, just as a page arrives and scrolls to its section. The header is
-     never shorter than this. */
-  html:has(.article-prose) {
-    scroll-padding-top: calc(max(var(--site-header-height, 57px), 57px) + 1rem);
-  }
-
   .toc-rail {
     @apply sticky top-24 hidden max-h-[calc(100vh-7rem)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin];
   }
@@ -823,10 +817,6 @@
     .toc-list::before {
       background: Highlight;
       forced-color-adjust: none;
-    }
-
-    [data-toc-link]:focus-visible {
-      outline-offset: -3px !important;
     }
   }
 
@@ -1468,8 +1458,9 @@
     outline-offset: 2px;
   }
 
-  /* The contents rail scrolls, which would clip the sides. */
-  .toc-link:focus-visible {
+  /* Both contents lists scroll, which would clip the sides, and the contents line touches the header. */
+  [data-toc-link]:focus-visible,
+  .toc-disclosure > summary:focus-visible {
     outline-offset: -3px;
   }
 }

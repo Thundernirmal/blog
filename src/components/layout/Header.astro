@@ -214,5 +214,13 @@ const links = [
 
   document.addEventListener('astro:page-load', setupScrollBrand);
   document.addEventListener('astro:page-load', setupHeaderState);
+  // The router replaces <html>'s attributes, and scrolls to a followed section before the page load above.
+  document.addEventListener('astro:before-swap', (event) => {
+    cleanUpHeaderState?.();
+    event.newDocument.documentElement.style.setProperty(
+      '--site-header-height',
+      document.documentElement.style.getPropertyValue('--site-header-height'),
+    );
+  });
   setupHeaderState();
 </script>
