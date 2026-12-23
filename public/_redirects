@@ -1,0 +1,5 @@
+# Common feed addresses. Without a status, Cloudflare Pages answers 302.
+/feed /rss.xml 301
+/feed/ /rss.xml 301
+/rss /rss.xml 301
+/rss/ /rss.xml 301

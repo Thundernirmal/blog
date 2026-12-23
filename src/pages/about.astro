@@ -3,6 +3,9 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/layout/PageHeader.astro';
 import TextLink from '@/components/TextLink.astro';
 import { SITE } from '@/config';
+
+// The address nirmalkatariya.com publishes.
+const mail = 'mailto:contact@nirmalkatariya.com';
 ---
 
 <BaseLayout
@@ -14,18 +17,21 @@ import { SITE } from '@/config';
     <p>The person behind the notes, the systems behind the work, and the hardware rabbit holes along the way.</p>
   </PageHeader>
 
-  {/* Each part's name stands beside its text, as on Shell's setup pages. */}
+  {/* Each part's name stands beside its text, as on Shell's setup pages. The email_off comments stop
+      Cloudflare from rewriting the mail links: its script decodes them only on a full page load, so they
+      would break after a click on About. */}
   <div>
     <section class="split-section" aria-labelledby="about-author">
       <h2 id="about-author" class="section-title">Nirmal Katariya</h2>
       <div class="grid max-w-[60rem] grid-cols-[minmax(0,1fr)] gap-6">
-        <p class="statement">I’m a systems engineer in site reliability, supporting production infrastructure for straight-through processing applications. I build the tooling that keeps it healthy.</p>
+        <p class="statement">I’m a systems engineer in site reliability, supporting production infrastructure for straight-through processing: software that takes a transaction from start to finish with no manual steps. I build the tooling that keeps it healthy.</p>
         <dl class="fact-list">
           <div><dt>Expertise</dt><dd>SRE, SLOs &amp; SLIs, Prometheus, Alertmanager, BigQuery, Linux, and Python</dd></div>
           <div><dt>Currently</dt><dd>Production support and SRE development</dd></div>
           <div><dt>Education</dt><dd>B.Tech in Computer Science from IIT Jodhpur</dd></div>
         </dl>
         <div class="flex flex-wrap gap-x-6">
+          <!--email_off--><TextLink href={mail}>Email</TextLink><!--/email_off-->
           <TextLink href={SITE.authorUrl} external>Personal Site</TextLink>
           <TextLink href={SITE.retroUrl} external>Retro Site</TextLink>
         </div>
@@ -37,6 +43,8 @@ import { SITE } from '@/config';
       <div class="grid max-w-[60rem] grid-cols-[minmax(0,1fr)] gap-6">
         <p class="statement">This is where I keep useful tools, explored systems, and technical ideas that deserve more room than a terminal scrollback.</p>
         <p class="max-w-[45rem] leading-7 text-muted-foreground">The blog shares the personal sites’ love of Linux, hardware, and terminal-inspired design, built with Astro, Catppuccin Latte and Mocha, and as little client JavaScript as possible.</p>
+        <p class="max-w-[45rem] leading-7 text-muted-foreground">These notes began on Medium, and are kept here as they were published. I count visits with Cloudflare Web Analytics, which uses no cookies.</p>
+        <p class="flex flex-wrap items-center gap-x-2">Spotted a mistake? <!--email_off--><TextLink href={mail}>Tell me</TextLink><!--/email_off--></p>
         <div class="flex flex-wrap gap-x-6">
           <TextLink href="/rss.xml">RSS Feed</TextLink>
           <TextLink href={SITE.githubUrl} external>GitHub</TextLink>

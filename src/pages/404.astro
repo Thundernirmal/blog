@@ -26,7 +26,24 @@ const button = (variant: 'default' | 'secondary') => cn(buttonVariants({ variant
   <figure class="field" style="--field: color-mix(in oklab, var(--ctp-red) 20%, var(--background))">
     <figcaption class="sr-only">Terminal showing that the requested page does not exist.</figcaption>
     <TerminalWindow title="nirmal@Tiger: ~/notes" status="exit 1" statusTone="error">
-      <pre class="terminal-body" translate="no"><code><span class="block"><TerminalPrompt>cd&nbsp;/requested/page</TerminalPrompt></span><span class="block text-destructive">cd: no such file or directory: /requested/page</span><span class="block h-3" aria-hidden="true"></span><span class="block"><TerminalPrompt cursor /></span></code></pre>
+      <pre class="terminal-body" translate="no"><code><span class="block"><TerminalPrompt>cd&nbsp;<span data-missing-path>"the page you asked for"</span></TerminalPrompt></span><span class="block text-destructive">cd: no such file or directory: <span data-missing-path>the page you asked for</span></span><span class="block h-3" aria-hidden="true"></span><span class="block"><TerminalPrompt cursor /></span></code></pre>
     </TerminalWindow>
   </figure>
+
+  {/* Names the address that failed, before the terminal is painted and again after each in-page navigation.
+      It is set as text, never as HTML. Without it, or at the 404's own address, the words above stay. */}
+  <script is:inline data-astro-rerun>
+    (() => {
+      let path = location.pathname;
+      if (/^\/404(\.html|\/)?$/.test(path)) return;
+      try {
+        // Spaces and characters that are invisible or reorder text stay encoded.
+        const decoded = decodeURI(path);
+        if (!/[\p{C}\p{Z}]/u.test(decoded)) path = decoded;
+      } catch {}
+      const letters = [...path];
+      if (letters.length > 60) path = [...letters.slice(0, 36), '…', ...letters.slice(-23)].join('');
+      for (const place of document.querySelectorAll('[data-missing-path]')) place.textContent = path;
+    })();
+  </script>
 </BaseLayout>
