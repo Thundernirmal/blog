@@ -162,6 +162,8 @@ export function initTheme(): void {
       const send = () => {
         const element = document.elementFromPoint(event.clientX, event.clientY);
         if (element === root) return false;
+        // The press gave its focus to <html>, and a click sent by script gives none.
+        element?.closest<HTMLElement>('input, textarea, select, [contenteditable]')?.focus({ preventScroll: true });
         element?.dispatchEvent(new MouseEvent('click', event));
         return true;
       };

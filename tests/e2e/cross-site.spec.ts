@@ -51,6 +51,23 @@ for (const pause of [100, 200]) {
   });
 }
 
+for (const pause of [150, 250]) {
+  test(`the search field clicked ${pause}ms after the theme button takes what is typed`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+    await page.goto('/search/');
+    const field = page.locator('pagefind-input input');
+    await expect(field).toBeVisible();
+    const place = await centreOf(field);
+    await clickAt(page, await centreOf(page.locator('[data-theme-toggle]')));
+    await page.waitForTimeout(pause);
+    await clickAt(page, place);
+    await expect(field).toBeFocused();
+    await page.keyboard.type('linux');
+    await expect(field).toHaveValue('linux');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mocha');
+  });
+}
+
 // C-02
 test('every link to another site in the page around the articles opens a new tab and says so', async ({ page }) => {
   for (const route of ['/', '/about/', '/blog/', longArticle]) {
