@@ -38,6 +38,13 @@ test('a heading keeps its level below the section it belongs to', () => {
   ]);
 });
 
+test('code keeps its lines, within one block and across neighbouring ones', () => {
+  assert.deepEqual([...markdown.matchAll(/^```\w*\n([\s\S]*?)\n```$/gm)].map(([, code]) => code), [
+    'cd /tmp\nls -la\nmake',
+    'first\nsecond\nthird',
+  ]);
+});
+
 test('dollar signs in a caption are copied as they are', () => {
   assert.ok(markdown.includes(`<span class="image-caption">Costs $&amp; and $1, $$ or $' more</span>`), markdown);
   assert.ok(markdown.includes(`![Costs $& and $1, $$ or $' more](./image-01.png)`), markdown);
