@@ -78,7 +78,12 @@ import { Maximize2Icon, XIcon } from 'lucide-react';
     // Firefox leaves a tall picture half under the header when focus reaches it and part of it shows.
     const revealFocused = (event: FocusEvent) => {
       const button = (event.target as Element).closest('.image-zoom:focus-visible');
-      if (button && button !== opener) button.scrollIntoView({ block: 'nearest' });
+      if (!button || button === opener) return;
+      // After the browser's own scroll, and only when that left the top covered.
+      requestAnimationFrame(() => {
+        const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + parseFloat(getComputedStyle(button).scrollMarginTop);
+        if (button.getBoundingClientRect().top < clear) button.scrollIntoView({ block: 'start' });
+      });
     };
 
     const listening = new AbortController();
