@@ -341,6 +341,54 @@ test.describe('pictures shown well below their size', () => {
     }
   });
 
+  test('open at the place tapped, and in the middle from the icon or the keyboard', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The place is right from the start, not only once the large file has arrived.
+    await page.route(/\/_astro\/.*\.(webp|png|jpe?g|avif)$/, async (route) => {
+      if (await page.locator('[data-image-dialog][open]').count()) return;
+      await route.continue();
+    });
+    await page.goto(WSL);
+    const opener = page.getByRole('button', { name: 'Enlarge: Windows Control Panel' });
+    const view = page.locator('[data-image-view]');
+    await opener.scrollIntoViewIfNeeded();
+    await scrollSettled(page);
+    const { width, height } = (await opener.locator('img').boundingBox())!;
+
+    const ways = [
+      // The red box in this screenshot, which the top left corner cuts off.
+      { at: 0.43, open: () => opener.click({ position: { x: width * 0.43, y: height * 0.35 } }) },
+      { at: 0.02, open: () => opener.click({ position: { x: width * 0.02, y: height * 0.35 } }) },
+      { at: 0.98, open: () => opener.click({ position: { x: width * 0.98, y: height * 0.35 } }) },
+      { at: 0.5, open: () => opener.locator('svg').click() },
+      { at: 0.5, open: () => opener.press('Enter') },
+    ];
+    for (const { at, open } of ways) {
+      await open();
+      await expect(page.getByRole('dialog', { name: 'Enlarged picture' })).toBeVisible();
+      const seen = await view.evaluate((element) => ({ left: element.scrollLeft, shown: element.clientWidth, full: element.scrollWidth }));
+      expect(seen.full).toBe(1024);
+      const wanted = Math.min(Math.max(at * seen.full - seen.shown / 2, 0), seen.full - seen.shown);
+      expect(Math.abs(seen.left - wanted), `opened at ${at}`).toBeLessThanOrEqual(4);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('leave room for the whole focus ring on Close', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(WSL);
+    await page.getByRole('button', { name: `Enlarge: ${STORE}` }).press('Enter');
+    const close = page.getByRole('dialog', { name: 'Enlarged picture' }).getByRole('button', { name: 'Close' });
+    await expect(close).toBeFocused();
+    const room = await close.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const bar = button.closest('form')!.getBoundingClientRect();
+      return Math.min(box.top - bar.top, bar.bottom - box.bottom, box.left - bar.left, bar.right - box.right);
+    });
+    expect(room).toBeGreaterThanOrEqual(3);
+  });
+
   test('open by touch', async ({ page, hasTouch }) => {
     test.skip(!hasTouch);
     await page.goto(WSL);

@@ -6,7 +6,8 @@ import { Maximize2Icon, XIcon } from 'lucide-react';
     shown well below its own size into a button that opens it here at full size, to pan around. Without
     a script they stay pictures. */}
 <dialog class="article-dialog image-dialog" aria-label="Enlarged picture" data-image-dialog data-pagefind-ignore>
-  <form method="dialog" class="flex justify-end border-b px-4">
+  {/* The padding leaves room for the focus ring, which the dialog's edge would cut off. */}
+  <form method="dialog" class="flex justify-end border-b px-4 py-1">
     <button class="text-link" type="submit"><XIcon className="link-icon" aria-hidden="true" />Close</button>
   </form>
   <div class="image-dialog-view" tabindex="0" role="group" aria-label="Picture at full size" data-image-view></div>
@@ -49,18 +50,28 @@ import { Maximize2Icon, XIcon } from 'lucide-react';
       }
     };
 
+    /** Where in the picture the reader tapped, from 0 to 1 each way. The middle for the keyboard, and for
+        the icon, whose corner says nothing about what they want to see. */
+    const tappedPoint = (event: MouseEvent, image: HTMLImageElement) => {
+      if (event.detail === 0 || event.target !== image) return { x: 0.5, y: 0.5 };
+      const box = image.getBoundingClientRect();
+      return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+    };
+
     const open = (event: MouseEvent) => {
       const button = (event.target as Element).closest<HTMLElement>('.image-zoom');
       const image = button?.querySelector('img');
       if (!button || !image) return;
       opener = button;
+      const point = tappedPoint(event, image);
       const { src, width } = largestFile(image);
       const picture = new Image(width, Math.round((width * image.clientHeight) / image.clientWidth));
       picture.alt = image.alt;
       picture.src = src;
       view.replaceChildren(picture);
       dialog.showModal();
-      view.scrollTo(0, 0);
+      // Put that point in the middle, or as near to it as the picture's edges allow.
+      view.scrollTo(point.x * view.scrollWidth - view.clientWidth / 2, point.y * view.scrollHeight - view.clientHeight / 2);
     };
 
     // Clicking the backdrop closes it, like Escape does.
