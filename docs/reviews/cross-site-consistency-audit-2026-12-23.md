@@ -6,7 +6,7 @@ This report lists what is wrong on the blog at Medium severity, after an audit o
 - **Audited commit:** `6d60fcb` on `main`
 - **Compared with:** the shell site (`1c16f0a`) and the portfolio (`5909b77`)
 
-This branch adds only this report. No site code has changed.
+The report describes the site at that commit. The fixes follow it in the same pull request.
 
 ## Summary
 
