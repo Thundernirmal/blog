@@ -10,7 +10,3 @@ const dateFormatter = new Intl.DateTimeFormat(SITE.locale, {
 export function formatDate(date: Date) {
   return dateFormatter.format(date);
 }
-
-export function toIsoDate(date: Date) {
-  return date.toISOString();
-}

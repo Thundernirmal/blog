@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { POSTS_PER_PAGE } from '@/config';
 import { getReadingTime } from '@/lib/reading-time';
 
 export type BlogPost = CollectionEntry<'blog'>;
@@ -15,11 +16,38 @@ export function getPostReadingTime(post: BlogPost) {
   return getReadingTime(post.body);
 }
 
+let checked = false;
+
+/** Says once per build what looks like a slip but is no reason to stop. Takes the posts newest first. */
+function warnAboutPosts(posts: BlogPost[]) {
+  if (checked) return;
+  checked = true;
+  posts.forEach((post, index) => {
+    const { publishedAt, tone } = post.data;
+    if (publishedAt.getTime() > Date.now()) {
+      console.warn(`[blog] ${post.filePath} is dated ${publishedAt.toISOString()}, which is in the future. It is published now all the same.`);
+    }
+    const older = posts[index + 1];
+    if (older?.data.tone === tone) {
+      console.warn(`[blog] ${post.filePath} and ${older.filePath} are neighbours with the same tone, ${tone}. Give one another tone.`);
+    }
+  });
+}
+
+/** Every post but the drafts, newest first. The development server shows drafts too. */
 export async function getPublishedPosts() {
-  const posts = await getCollection('blog', ({ data }) => !data.draft);
-  return posts.sort(
+  const posts = await getCollection('blog', ({ data }) => import.meta.env.DEV || !data.draft);
+  posts.sort(
     (first, second) => second.data.publishedAt.getTime() - first.data.publishedAt.getTime(),
   );
+  warnAboutPosts(posts);
+  return posts;
+}
+
+/** The posts split into archive pages. There is always a first page, if an empty one. */
+export function getArchivePages(posts: BlogPost[]) {
+  return Array.from({ length: Math.max(1, Math.ceil(posts.length / POSTS_PER_PAGE)) }, (_, index) =>
+    posts.slice(index * POSTS_PER_PAGE, (index + 1) * POSTS_PER_PAGE));
 }
 
 export function getTagCounts(posts: BlogPost[]) {

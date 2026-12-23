@@ -1,0 +1,82 @@
+/* The feed as a page, for whoever opens its address in a browser. Colours are Catppuccin Latte and Mocha.
+   Plain CSS cannot make links of the addresses, so they are shown as text to copy. */
+rss {
+  color-scheme: light dark;
+  --paper: light-dark(#eff1f5, #1e1e2e);
+  --ink: light-dark(#4c4f69, #cdd6f4);
+  --ink-soft: light-dark(#5c5f77, #bac2de);
+  --line: light-dark(#bcc0cc, #45475a);
+  --mauve: light-dark(#8839ef, #cba6f7);
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 2rem max(1rem, (100vw - 45rem) / 2);
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 "Instrument Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* These pages have no viewport tag, so a phone lays them out 980px wide and shrinks the result. */
+@media (max-device-width: 640px) {
+  rss {
+    padding-inline: 2.5rem;
+    font-size: 2.25rem;
+  }
+}
+
+rss::before {
+  content: "This is an RSS feed: a list of articles that a feed reader checks for you. To hear about new ones, copy the address of this page into your feed reader.";
+  display: block;
+  margin-bottom: 2em;
+  padding: 1em 1.25em;
+  border-left: 4px solid var(--mauve);
+  background: color-mix(in srgb, var(--mauve) 12%, transparent);
+}
+
+channel,
+channel > title,
+channel > description,
+item,
+item > * {
+  display: block;
+}
+
+channel > title {
+  font-size: 2.25em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+channel > link,
+channel > language,
+guid,
+creator,
+category {
+  display: none;
+}
+
+item {
+  margin-top: 1.5em;
+  padding-top: 1.5em;
+  border-top: 1px solid var(--line);
+}
+
+item > title {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+item > link {
+  color: var(--mauve);
+}
+
+channel > description,
+pubDate {
+  color: var(--ink-soft);
+}
+
+pubDate {
+  font-size: 0.875em;
+}
