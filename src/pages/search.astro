@@ -7,32 +7,34 @@ import { getPublishedPosts, getTagCounts } from '@/lib/content';
 import { version as pagefindVersion } from '../../node_modules/pagefind/package.json';
 
 const tags = getTagCounts(await getPublishedPosts()).map(({ tag }) => tag);
-
-// Results read like the blog listing's ruled rows: the note's spine, its title and description, then the details.
-const resultTemplate = `<li class="pf-result">
-  <div class="pf-result-card" data-tone="{{ meta.tone }}">
-    <div class="pf-result-content">
-      <p class="pf-result-title"><a class="pf-result-link" href="{{ meta.url | default(url) | safeUrl }}">{{ meta.title }}</a></p>
-      {{#if meta.description}}<p class="pf-result-excerpt">{{ meta.description }}</p>{{/if}}
-      <p class="pf-result-meta">{{ meta.date }}{{#if meta.tags}} · Tags: {{ meta.tags }}{{/if}}</p>
-    </div>
-  </div>
-</li>`;
 ---
 
 <BaseLayout title="Search" description="Search every article on Nirmal’s Notes." canonicalPath="/search/" noindex>
   <PageHeader title="Search">
-    <p>Search article titles, descriptions, tags, and body text.</p>
+    <p class="search-intro">Search article titles, descriptions, tags, and body text.</p>
   </PageHeader>
 
   <section id="article-search" class="pagefind-ui reading-width grid min-w-0 content-start gap-4" aria-label="Article search">
     {/* The folder that scripts/build-search-index.mjs writes to. */}
-    <pagefind-config bundle-path={`/pagefind/${pagefindVersion}/`} hidden></pagefind-config>
-    <pagefind-input debounce="100" placeholder="Search articles…" autocomplete="off"></pagefind-input>
+    <pagefind-config bundle-path={`/pagefind/${pagefindVersion}/`} excerpt-length="20" excerpt-ellipsis="…" hidden></pagefind-config>
+    <pagefind-input debounce="100" placeholder="Search articles…" autocomplete="off">
+      {/* Pagefind puts the field here when it starts. */}
+      <p class="search-fallback">If search does not load, try the <a href="/blog/">blog</a> or the <a href="/tags/">tags</a>.</p>
+    </pagefind-input>
     <pagefind-summary></pagefind-summary>
-    <pagefind-results show-images="false" hide-sub-results="true">
-      <script type="text/pagefind-template" data-template="result" set:html={resultTemplate} is:inline />
-    </pagefind-results>
+    <pagefind-results show-images="false"></pagefind-results>
+    {/* A result reads like the blog listing's ruled rows: the note's spine, its title and description, then the details. */}
+    <template id="search-result">
+      <li class="pf-result">
+        <div class="pf-result-card">
+          <div class="pf-result-content">
+            <p class="pf-result-title"><a class="pf-result-link"></a></p>
+            <p class="pf-result-excerpt"></p>
+            <p class="pf-result-meta"></p>
+          </div>
+        </div>
+      </li>
+    </template>
     {/* A reload restores the position while the page is still parsing, so the height is reserved here (see src/lib/search-layout.ts). */}
     <script is:inline>
       try {
@@ -42,20 +44,100 @@ const resultTemplate = `<li class="pf-result">
       } catch {}
     </script>
   </section>
-  {/* Before there is a query, the page offers somewhere to start. */}
+  {/* Without a query, or without results for one, the page offers somewhere to start. */}
   <section class="search-topics reading-width" aria-labelledby="search-topics">
     <h2 id="search-topics" class="section-title">Or pick a topic</h2>
     <TagList tags={tags} />
   </section>
 
   <script>
-    import { getInstanceManager } from '@pagefind/component-ui';
+    import { getInstanceManager, type PagefindResultData, type PagefindResults, type PagefindSearchResult } from '@pagefind/component-ui';
     import { reserveHeight, saveLayout, savedLayout } from '@/lib/search-layout';
+    import { correctQuery, inTitle, matchingSection, type CorrectedQuery } from '@/lib/search-query';
+
+    const pagefind = getInstanceManager().getInstance('default');
+
+    // The words the articles use. Without them a query is searched for as it was typed.
+    let wordsRequest: Promise<string[] | null> | undefined;
+    const knownWords = () => wordsRequest ??= fetch('/search-words.json', { signal: AbortSignal.timeout(4000) })
+      .then((response) => response.ok ? response.json() : Promise.reject(response.status))
+      .catch(() => {
+        wordsRequest = undefined;
+        return null;
+      });
+
+    // The query the rows on the page belong to: the field runs ahead of it while someone types.
+    let shownQuery = '';
+    let shownWords: CorrectedQuery | null = null;
+    let lastSearch = 0;
+
+    // The field keeps what was typed, and Pagefind gets the corrected words.
+    pagefind.triggerSearch = async (typed) => {
+      const search = ++lastSearch;
+      const query = typed.trim();
+      // Pagefind takes a phrase in quotes literally, so there is nothing to correct.
+      const known = query && !/^".+"$/.test(query) ? await knownWords() : null;
+      if (search !== lastSearch) return;
+      const words = known && correctQuery(query, known);
+      shownQuery = query;
+      shownWords = words;
+      pagefind.__dispatch__('search', typed, pagefind.searchFilters);
+      // Pagefind announces the number of results with these words.
+      pagefind.searchTerm = words?.words.length && (words.corrected || words.missing.length) ? words.words.join(' ') : typed;
+      try {
+        await pagefind.__search__(words ? words.words.join(' ') : typed, pagefind.searchFilters);
+      } catch (error) {
+        console.error(error);
+        if (search === lastSearch) showError();
+      }
+    };
+
+    const either = new Intl.ListFormat('en', { type: 'disjunction' });
+    /** What was searched for, when it is not what was typed. */
+    const explain = ({ words, corrected, missing }: CorrectedQuery, count: number) => [
+      missing.length && `Nothing mentions ${either.format(missing)}.`,
+      words.length && (corrected || missing.length) && `${count ? 'Showing' : 'No'} results for ${words.join(' ')}.`,
+    ].filter(Boolean).join(' ');
+
+    const summary = () => document.querySelector('#article-search .pf-summary');
+    const offerTopics = (offer: boolean) => document.getElementById('article-search')?.toggleAttribute('data-empty', offer);
+
+    /** One message in place of Pagefind's own, which each of its elements adds. */
+    const showError = () => {
+      for (const box of document.querySelectorAll('#article-search .pf-error')) box.remove();
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'search-retry';
+      retry.textContent = 'Try again';
+      // A browser may remember that a script failed to load, so only a new page is sure to ask again.
+      retry.addEventListener('click', () => location.reload());
+      summary()?.replaceChildren('Search did not load. ', retry);
+      offerTopics(true);
+      reserveHeight(document);
+    };
+
+    const showResult = ({ url, excerpt, meta, sub_results: sections }: PagefindResultData) => {
+      const template = document.querySelector<HTMLTemplateElement>('#search-result')!;
+      const row = document.importNode(template.content, true).querySelector('li')!;
+      const find = (part: string) => row.querySelector<HTMLElement>(`.pf-result-${part}`)!;
+      const words = shownWords?.words ?? [];
+      const section = words.length && inTitle(words, meta.title ?? '') ? undefined : matchingSection(sections);
+      const link = row.querySelector('a')!;
+      link.href = section?.url ?? url;
+      link.textContent = meta.title ?? '';
+      if (meta.tone) find('card').dataset.tone = meta.tone;
+      // Pagefind escapes the text around its marks.
+      if (section) find('excerpt').innerHTML = section.excerpt;
+      else find('excerpt').textContent = meta.description ?? excerpt;
+      find('meta').textContent = [meta.date, meta.tags && `Tags: ${meta.tags}`].filter(Boolean).join(' · ');
+      return row;
+    };
 
     const setupSearch = () => {
       const field = document.querySelector<HTMLInputElement>('pagefind-input input');
       if (!field) return;
 
+      document.querySelector<PagefindResults>('pagefind-results')!.resultTemplate = showResult;
       field.name = 'q';
       const query = new URLSearchParams(location.search).get('q') ?? '';
       if (query || field.value) {
@@ -79,14 +161,18 @@ const resultTemplate = `<li class="pf-result">
       reserveHeight(document);
     };
 
-    const pagefind = getInstanceManager().getInstance('default');
-    // The query the rows on the page belong to: the field runs ahead of it while someone types.
-    let shownQuery = '';
     const rows = () => [...document.querySelectorAll<HTMLElement>('#article-search .pf-result')];
-    pagefind.on('results', () => {
-      shownQuery = pagefind.searchTerm.trim();
-      // The rows are added by Pagefind's own listener, which may run after this one.
+    pagefind.on('results', (found) => {
+      const count = (found as PagefindSearchResult).results.length;
+      // The rows and the summary are added by Pagefind's own listeners, which may run after this one.
       queueMicrotask(() => {
+        offerTopics(Boolean(shownQuery) && !count);
+        const explanation = shownWords && explain(shownWords, count);
+        const message = summary();
+        if (explanation && message) {
+          message.textContent = explanation;
+          if (shownWords?.words.length && shownWords.missing.length) pagefind.announceRaw(explanation);
+        }
         const layout = savedLayout(shownQuery);
         const added = rows();
         if (layout?.rows.length === added.length) {
@@ -98,7 +184,7 @@ const resultTemplate = `<li class="pf-result">
         reserveHeight(document);
       });
     });
-    pagefind.on('error', () => reserveHeight(document));
+    pagefind.on('error', () => queueMicrotask(showError));
 
     const rememberLayout = () => {
       const shown = rows();
@@ -115,7 +201,13 @@ const resultTemplate = `<li class="pf-result">
       if (event.target instanceof Element && event.target.closest('pagefind-input .pf-input-clear')) syncQuery();
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && event.target instanceof Element && event.target.matches('pagefind-input input')) syncQuery();
+      if (!(event.target instanceof HTMLElement && event.target.matches('pagefind-input input'))) return;
+      if (event.key === 'Escape') syncQuery();
+      // The results are already in, so on a touch screen Enter puts the keyboard away.
+      if (event.key === 'Enter' && !event.isComposing && matchMedia('(pointer: coarse)').matches) event.target.blur();
+    });
+    document.addEventListener('focusin', (event) => {
+      if (event.target instanceof Element && event.target.matches('pagefind-input input')) void knownWords();
     });
     document.addEventListener('astro:page-load', setupSearch);
   </script>

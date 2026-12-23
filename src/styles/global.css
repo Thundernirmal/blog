@@ -1206,7 +1206,7 @@
     --pf-text-secondary: var(--ink-soft);
     --pf-text-muted: var(--muted-foreground);
     --pf-background: var(--card);
-    --pf-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+    --pf-border: color-mix(in srgb, var(--foreground) 60%, var(--card));
     --pf-border-focus: var(--primary);
     --pf-skeleton: var(--muted);
     --pf-skeleton-shine: var(--accent);
@@ -1244,6 +1244,7 @@
 
   .pagefind-ui .pf-input-clear {
     @apply text-sm font-medium;
+    font-family: var(--pf-font);
     min-width: 3.5rem;
     inset-inline-end: 0.25rem;
     border-radius: var(--radius);
@@ -1302,17 +1303,27 @@
     color: var(--muted-foreground);
   }
 
+  /* The words searched for have to be seen, wherever in the excerpt they are. */
+  .pagefind-ui .pf-result-excerpt:has(mark) {
+    display: block;
+  }
+
   .pagefind-ui .pf-result-meta {
     @apply text-[0.9375rem] leading-6 text-muted-foreground;
   }
 
-  /* Topics to try stand in until there is a query. */
-  #article-search:has(input:not(:placeholder-shown)) + .search-topics {
+  /* Topics to try stand in until there is a query, and again when it finds nothing. */
+  #article-search:not([data-empty]):has(input:not(:placeholder-shown)) + .search-topics {
     display: none;
   }
 
   .pagefind-ui .pf-summary {
     @apply text-base leading-6 text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .pagefind-ui .search-retry {
+    @apply inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
   }
 
   .pagefind-ui :is(.pf-result-card, .pf-result-content, .pf-result-excerpt, .pf-result-meta),
