@@ -1,4 +1,4 @@
-import { appendFile, readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 /**
  * Lets Cloudflare Pages start the shared stylesheet and router chunk with the
@@ -18,10 +18,15 @@ export const preloadAssets = {
       const script = await readFile(new URL(entry.slice(1), dir), 'utf8');
       const chunk = script.match(/["']\.\/(router\.[\w-]+\.js)["']/)?.[1];
       const router = chunk ? `/_astro/${chunk}` : entry;
-      await appendFile(
-        new URL('_headers', dir),
-        `\n/\n  Link: <${css}>; rel=preload; as=style, <${router}>; rel=preload; as=script; crossorigin\n`,
-      );
+      // Pages keeps only the last rule for a path, so the link joins the rule that "/" already has.
+      const headersFile = new URL('_headers', dir);
+      const headers = await readFile(headersFile, 'utf8');
+      const homeRule = '\n/\n';
+      if (headers.split(homeRule).length !== 2) throw new Error('preload-assets: expected one rule for "/" in _headers');
+      await writeFile(headersFile, headers.replace(
+        homeRule,
+        `${homeRule}  Link: <${css}>; rel=preload; as=style, <${router}>; rel=preload; as=script; crossorigin\n`,
+      ));
     },
   },
 };
