@@ -1,4 +1,5 @@
 import type { TransitionBeforePreparationEvent } from 'astro:transitions/client';
+import { scriptsSettled } from '@/lib/page-scripts';
 
 let initialized = false;
 let finishPending: (() => void) | undefined;
@@ -66,9 +67,11 @@ export function initNavigationStatus(): void {
     const finish = showProgress('search');
     if (!finish) return;
     customElements.whenDefined('pagefind-input').then(() => finish());
-    document.addEventListener('astro:page-load', () => {
+    document.addEventListener('astro:page-load', function check() {
+      if (!scriptsSettled()) return;
+      document.removeEventListener('astro:page-load', check);
       if (!customElements.get('pagefind-input')) finish("Couldn't load search. Try again.");
-    }, { once: true });
+    });
   });
 
   window.addEventListener('pageshow', (event) => {

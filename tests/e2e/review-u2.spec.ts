@@ -280,10 +280,12 @@ test('query correction keeps to the words it knows', () => {
   expect(correctQuery('hard-dr', terms).words).toEqual(['hard', 'dr']);
   expect(correctQuery('hard-dr disks', terms).missing).toEqual(['hard-dr', 'disks']);
   // Other forms of a short word.
-  for (const [typed, found] of [['gaming', 'game'], ['selling', 'sells'], ['calling', 'call'], ['setting', 'set'], ['used', 'use'], ['ssds', 'ssd'], ['give', 'giving']] as const) {
+  for (const [typed, found] of [['gaming', 'game'], ['selling', 'sells'], ['calling', 'call'], ['setting', 'set'], ['used', 'use'], ['ssds', 'ssd'], ['give', 'giving'],
+    ['fixes', 'fix'], ['misses', 'miss'], ['buses', 'bus'], ['ending', 'end'], ['acting', 'act'], ['owned', 'own'],
+    ['stories', 'story'], ['copying', 'copy'], ['displays', 'displayed'], ['movies', 'movie']] as const) {
     expect(correctQuery(typed, [found]).words, typed).toEqual([found]);
   }
-  for (const [typed, other] of [['busy', 'bus'], ['noting', 'not'], ['bring', 'bree'], ['string', 'stir']] as const) {
+  for (const [typed, other] of [['busy', 'bus'], ['noting', 'not'], ['bring', 'bree'], ['string', 'stir'], ['stories', 'store'], ['party', 'parts']] as const) {
     expect(correctQuery(typed, [other]).words, typed).toEqual([]);
   }
   // Short words with the same beginning are not: "note" is not "not", and "news" for "new" is worth saying.

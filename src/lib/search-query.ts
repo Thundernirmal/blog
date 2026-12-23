@@ -40,19 +40,20 @@ export function wordList(text: string): string[] {
   return [...counts].sort((first, second) => second[1] - first[1] || (first[0] < second[0] ? -1 : 1)).map(([word]) => word);
 }
 
-/** A word without a simple ending: "installing", "installed" and "installation" all come out as "instal". */
-const stem = (word: string) => (word.endsWith('ss') ? word : word.replace(/^(.{2,}?(.))\2?(?:ations?|ing|ied|ies|ed|es|e|s|y)$/, '$1'))
-  .replace(/(.{3})(.)\2$/, '$1$2');
+/** A word without a simple ending: "installing", "installed" and "installation" all come out as "instal", "story" and "stories" as "stori". */
+const stem = (word: string) => (word.endsWith('ss') ? word : word.replace(/^(.{2,}?(.))\2?(?:ations?|ing|ed|es|e|s)$/, '$1'))
+  .replace(/(.{3})(.)\2$/, '$1$2')
+  .replace(/([^aeiou])y$/, '$1i');
 
 /** The words a short one may be a form of: "games" and "gaming" of "game", "setting" of "set". */
 const plainForms = (word: string) => {
-  const forms = [word, word.replace(/s$/, '')];
+  const forms = [word, word.replace(/s$/, ''), word.replace(/(s|x|z|ch|sh)es$/, '$1')];
   const root = word.match(/^(.{2,})(?:ing|ed)$/)?.[1];
   if (root) {
     forms.push(`${root}e`);
     if (/(.)\1$/.test(root)) forms.push(root.slice(0, -1));
-    // "calling" and "buying" keep the whole word.
-    if (root.length > 3 || /[aeiouwxy]$/.test(root)) forms.push(root);
+    // "calling", "buying" and "ending" keep the whole word.
+    if (root.length > 3 || /[aeiouwxy]$|[aeiou][^aeiou]{2}$/.test(root)) forms.push(root);
   }
   return forms.filter((form) => form.length > 2);
 };

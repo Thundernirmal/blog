@@ -59,6 +59,54 @@ test('letters typed while the search page and its script are slow all arrive, in
   await expect(searchField(page)).toHaveValue('nvme speeds');
 });
 
+test('the late scripts of the article just left do not lose what is typed for Search', async ({ page }) => {
+  await page.goto('/blog/');
+  const releaseArticle = await hold(page, /\/_astro\/(?!search\.)[^/]+\.js$/);
+  const releasePage = await hold(page, searchPage);
+  const releaseScript = await hold(page, searchScript);
+  try {
+    await page.locator('main a[href^="/blog/"]').last().click();
+    await expect(page.locator('article h1')).toBeAttached();
+    const articleLoaded = page.evaluate(() => new Promise<void>((resolve) =>
+      document.addEventListener('astro:page-load', () => resolve(), { once: true })));
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('nv');
+    releasePage();
+    await expect(page).toHaveURL(searchPage);
+    await expect(status(page)).toHaveText('Loading search…');
+    releaseArticle();
+    await articleLoaded;
+    await expect(status(page)).toHaveText('Loading search…');
+    await page.keyboard.type('me');
+  } finally {
+    releaseArticle();
+    releasePage();
+    releaseScript();
+  }
+  await expect(searchField(page)).toHaveValue('nvme');
+});
+
+test('scripts of an article that arrive before the search page do not lose what is typed', async ({ page }) => {
+  await page.goto('/blog/');
+  const releaseArticle = await hold(page, /\/_astro\/(?!search\.)[^/]+\.js$/);
+  const releasePage = await hold(page, searchPage);
+  try {
+    await page.locator('main a[href^="/blog/"]').last().click();
+    await expect(page.locator('article h1')).toBeAttached();
+    const articleLoaded = page.evaluate(() => new Promise<void>((resolve) =>
+      document.addEventListener('astro:page-load', () => resolve(), { once: true })));
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('nv');
+    releaseArticle();
+    await articleLoaded;
+    await page.keyboard.type('me');
+  } finally {
+    releaseArticle();
+    releasePage();
+  }
+  await expect(searchField(page)).toHaveValue('nvme');
+});
+
 test('while Search opens, Enter follows no link, Escape drops the text and other keys are left alone', async ({ page }) => {
   await page.goto('/blog/');
   const release = await hold(page, searchPage);

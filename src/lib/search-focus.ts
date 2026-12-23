@@ -1,5 +1,6 @@
 import { navigate } from 'astro:transitions/client';
 import { isKeyboardClick } from '@/lib/focus-return';
+import { scriptsSettled } from '@/lib/page-scripts';
 
 /**
  * Opens Search ready to type in: from Ctrl/Cmd+K, and from the Search link by mouse or keyboard. A tap
@@ -88,9 +89,9 @@ export function initSearchFocus(): void {
   document.addEventListener('astro:before-swap', (event) => {
     if (event.info?.focusSearch) event.newDocument.querySelector('pagefind-input')?.setAttribute('data-focus-search', '');
   });
-  // Without a field, search failed to load.
+  // The search page has run its scripts and still has no field, so search failed to load.
   document.addEventListener('astro:page-load', () => {
-    if (!searchField()) typed = undefined;
+    if (scriptsSettled() && document.querySelector('pagefind-input') && !searchField()) typed = undefined;
   });
 
   // Pagefind can replace the field while it loads, so find the one that got focus.
