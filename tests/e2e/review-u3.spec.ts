@@ -36,6 +36,8 @@ async function contrasts(elements: Locator, property: 'color' | 'textDecorationC
 
 for (const route of ['/', wsl, '/blog/', '/tags/', '/search/?q=linux']) {
   test(`every kind of control on ${route} shows its focus in high-contrast mode`, async ({ page }) => {
+    // Two screenshots for each of some twenty kinds, and WebKit takes most of a second for one.
+    test.slow();
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await page.goto(route);
     test.skip(!(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)), 'this browser has no high-contrast mode');
@@ -81,6 +83,35 @@ for (const route of ['/', wsl, '/blog/', '/tags/', '/search/?q=linux']) {
     }
   });
 }
+
+test('high contrast underlines the current section, and boxes Search only on its own page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium emulates forced colours');
+  await page.emulateMedia({ forcedColors: 'active' });
+  const edges = () => page.evaluate(() => {
+    const underline = document.querySelector('[data-nav-underline]');
+    return {
+      underline: underline && getComputedStyle(underline).backgroundColor,
+      search: getComputedStyle(document.querySelector('.site-nav-search')!, '::before').borderTopColor,
+      page: getComputedStyle(document.body).backgroundColor,
+    };
+  });
+  await page.goto('/tags/');
+  const section = await edges();
+  expect(section.underline).not.toBe(section.page);
+  expect(section.search).toBe(section.page);
+  await page.goto('/search/');
+  const search = await edges();
+  await expect.poll(async () => (await edges()).search).not.toBe(search.page);
+});
+
+test('pictures print no larger than they are, and no taller than half a page', async ({ page }) => {
+  await page.goto('/blog/guide-to-computer-storage/');
+  await page.emulateMedia({ media: 'print' });
+  const pictures = await page.locator('.article-prose img').evaluateAll((images) =>
+    images.map((image) => ({ name: (image as HTMLImageElement).alt, width: image.clientWidth, height: image.clientHeight, own: Number(image.getAttribute('width')) })));
+  expect(pictures.length).toBeGreaterThan(3);
+  expect(pictures.filter(({ width, height, own }) => width > own || height > 12 * 96 / 2.54 + 1)).toEqual([]);
+});
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the main button's ring stands clear of it in ${colorScheme} mode`, async ({ page }) => {

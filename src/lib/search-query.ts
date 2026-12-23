@@ -24,18 +24,29 @@ const MAX_WORDS = 32;
 
 const splitWords = (text: string) => text.normalize('NFC').match(/[\p{L}\p{N}\p{M}]+(?:['’]\p{L}+)*/gu) ?? [];
 
-const normalise = (word: string) => word.toLowerCase().normalize('NFD').replace(/[\p{M}'’]/gu, '');
+/** The same, but "wi-fi", "M.2" and "C++" stay whole. Taken apart, "wi" would find "with". */
+const splitTerms = (text: string) => text.normalize('NFC').match(/[\p{L}\p{N}\p{M}]+(?:['’\-._/&][\p{L}\p{N}\p{M}]+)*[+#]*/gu) ?? [];
+
+/** Pagefind also writes a term as one word: "e-sim" and "eSIM" are both "esim". */
+const normalise = (word: string) => word.toLowerCase().normalize('NFD').replace(/[\p{M}'’\-._/&]/gu, '');
+
+/** A text's words, and its terms as one word each. */
+const wordsOf = (text: string) => [...splitWords(text), ...splitTerms(text).filter((term) => /[-._/&+#]/.test(term))].map(normalise);
 
 /** Every word in the text, the most used first, so that the likelier of two corrections is found first. */
 export function wordList(text: string): string[] {
   const counts = new Map<string, number>();
-  for (const word of splitWords(text).map(normalise)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  for (const word of wordsOf(text)) counts.set(word, (counts.get(word) ?? 0) + 1);
   return [...counts].sort((first, second) => second[1] - first[1] || (first[0] < second[0] ? -1 : 1)).map(([word]) => word);
 }
 
 /** A word without a simple ending: "installing", "installed" and "installation" all come out as "instal". */
 const stem = (word: string) => (word.endsWith('ss') ? word : word.replace(/^(.{2,}?(.))\2?(?:ations?|ing|ied|ies|ed|es|e|s|y)$/, '$1'))
   .replace(/(.{3})(.)\2$/, '$1$2');
+
+/** Short words that share a stem are often different ones, such as "note" and "not", so they may differ by an "s" only. */
+const isSameWord = (first: string, second: string) => first === `${second}s` || second === `${first}s`
+  || (stem(first) === stem(second) && stem(first).length > 3);
 
 const sortLetters = (word: string) => [...word].sort().join('');
 
@@ -83,7 +94,7 @@ function closest(word: string, known: string[]): string | undefined {
 }
 
 export function correctQuery(typed: string, known: string[]): CorrectedQuery {
-  const all = new Map(splitWords(typed).map((word) => [normalise(word), word]));
+  const all = new Map(splitTerms(typed).map((word) => [normalise(word), word]));
   const asked = [...all].filter(([word]) => !QUESTION_WORDS.has(word));
   const words = new Set<string>();
   const missing: string[] = [];
@@ -95,28 +106,39 @@ export function correctQuery(typed: string, known: string[]): CorrectedQuery {
       words.add(word);
       continue;
     }
-    const sameWord = known.find((candidate) => stem(candidate) === stem(word));
+    const sameWord = known.find((candidate) => isSameWord(candidate, word));
+    // "hard-drive" is written "hard drive" here. Each part has to be a word of its own.
+    const parts = /[+#]$/.test(word) ? [] : splitWords(original).map(normalise);
+    if (!sameWord && parts.length > 1 && parts.every((part) => (part.length > 1 || /\p{N}/u.test(part))
+      && known.some((candidate) => candidate === part || isSameWord(candidate, part)))) {
+      for (const part of parts) words.add(part);
+      continue;
+    }
     const found = sameWord ?? closest(word, known);
     if (!found) {
       missing.push(original);
       continue;
     }
     words.add(found);
-    if (!sameWord) corrected = true;
+    // A short word means something else more often: "news" is not quite "new", so say what was searched for.
+    if (!sameWord || found.length < 4) corrected = true;
   }
   return { words: [...words], corrected, missing };
 }
 
 /** Whether the title already holds every word, so the match is the article itself and not a part of it. */
 export function inTitle(words: string[], title: string): boolean {
-  const titleWords = splitWords(title).map(normalise);
-  return words.every((word) => titleWords.some((other) => other.startsWith(word) || stem(other) === stem(word)));
+  const titleWords = wordsOf(title);
+  return words.every((word) => titleWords.some((other) => other.startsWith(word) || isSameWord(other, word)));
 }
 
 /** The section to open: the one whose excerpt marks the most of the words, and then the most matches. */
 export function matchingSection<Section extends { excerpt: string; locations?: number[] }>(sections: Section[] = []): Section | undefined {
+  // A word inside a web address says little about the section it stands in.
+  const withoutAddresses = (excerpt: string) => excerpt.split(/\s+/)
+    .filter((term) => !/:\/\/|\.\p{L}{2,}\//u.test(term.replace(/<\/?mark>/g, ''))).join(' ');
   const marked = ({ excerpt }: Section) => new Set(
-    [...excerpt.matchAll(/<mark>(.*?)<\/mark>/g)].flatMap(([, text]) => splitWords(text!).map((word) => stem(normalise(word)))),
+    [...withoutAddresses(excerpt).matchAll(/<mark>(.*?)<\/mark>/g)].flatMap(([, text]) => splitWords(text!).map((word) => stem(normalise(word)))),
   ).size;
   return sections
     .map((section) => ({ section, words: marked(section), matches: section.locations?.length ?? 0 }))

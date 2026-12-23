@@ -118,10 +118,13 @@
     white-space: normal;
   }
 
-  /* A picture leaves room for the words around it, and a tall one never runs past the page. */
+  /* A picture keeps its size, but leaves room for the words around it: a tall one shrinks inside its box. */
   .article-prose img {
-    width: auto;
     max-height: 12cm;
+    border: 0;
+    background: none;
+    object-fit: contain;
+    object-position: left;
   }
 
   img,

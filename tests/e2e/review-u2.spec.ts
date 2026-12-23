@@ -28,7 +28,7 @@ async function expectFirst(page: Page, query: string, path: string) {
 
 test('words no article uses find nothing, and the topics come back', async ({ page }) => {
   await page.goto('/search/');
-  for (const word of ['docker', 'kubernetes', 'typescript', 'prometheus', 'zzxxqq']) {
+  for (const word of ['docker', 'kubernetes', 'typescript', 'prometheus', 'zzxxqq', 'wi-fi', 'C++']) {
     await ask(page, word);
     await expect(summary(page)).toHaveText(`Nothing mentions ${word}.`);
     await expect(page.locator('.pf-result')).toHaveCount(0);
@@ -69,6 +69,8 @@ test('questions, phrases and other endings find their article', async ({ page })
     ['ssd vs hdd', STORAGE],
     ['nvme speed', STORAGE],
     ['drives', STORAGE],
+    ['hard drive', STORAGE],
+    ['e-sim', '/blog/features-that-are-nice-to-have-e1-mobile-madness/'],
   ] as const) {
     await expectFirst(page, query, path);
     await expect(summary(page)).toHaveText(new RegExp(`^\\d+ results? for ${query}$`));
@@ -268,6 +270,15 @@ test('query correction keeps to the words it knows', () => {
   expect(words('typescript')).toEqual([]);
   // Another ending is the same word, and nothing to report.
   expect(correctQuery('installation', known)).toEqual({ words: ['installed'], corrected: false, missing: [] });
+  // Terms stay whole: their parts would find "with" for "wi-fi". A hyphen between two known words is no matter.
+  const terms = wordList('With eSIM, an embedded-SIM, move 2 hard drives');
+  for (const term of ['wi-fi', 'm.2', 'C++', 'co-op']) expect(correctQuery(term, terms), term).toEqual({ words: [], corrected: false, missing: [term] });
+  expect(correctQuery('e-sim', terms).words).toEqual(['esim']);
+  expect(correctQuery('embedded-sim', terms).words).toEqual(['embeddedsim']);
+  expect(correctQuery('hard-drive', terms).words).toEqual(['hard', 'drive']);
+  // Short words with the same beginning are not: "note" is not "not", and "news" for "new" is worth saying.
+  expect(correctQuery('note', ['not'])).toEqual({ words: [], corrected: false, missing: ['note'] });
+  expect(correctQuery('news', ['new'])).toEqual({ words: ['new'], corrected: true, missing: [] });
   // A letter left out, two swapped, and a wrong one in a longer word.
   expect(words('linx')).toEqual(['linux']);
   expect(words('lniux')).toEqual(['linux']);
@@ -291,6 +302,10 @@ test('a result opens the section that marks the most of the words', () => {
   expect(matchingSection(sections)?.url).toBe('#both');
   expect(matchingSection([sections[2]!])).toBeUndefined();
   expect(matchingSection()).toBeUndefined();
+  // Words in an address do not choose the section.
+  const address = { url: '#shop', excerpt: 'see <mark>https://example.com/internal-hard-drive</mark> or example.com/<mark>hard</mark>-<mark>drive</mark>/', locations: [1, 2, 3] };
+  expect(matchingSection([address])).toBeUndefined();
+  expect(matchingSection([address, { url: '#disk', excerpt: 'a <mark>drive</mark>' }])?.url).toBe('#disk');
   expect(inTitle(['linux', 'windows'], 'Windows Subsystem for Linux (WSL)')).toBe(true);
   expect(inTitle(['linux', 'ubuntu'], 'Windows Subsystem for Linux (WSL)')).toBe(false);
 });
@@ -299,5 +314,5 @@ test('the word list holds words only, each once', () => {
   const words: string[] = JSON.parse(readFileSync('dist/search-words.json', 'utf8'));
   expect(words.length).toBeGreaterThan(100);
   expect(new Set(words).size).toBe(words.length);
-  expect(words.filter((word) => !/^[\p{L}\p{N}]+$/u.test(word) || word === 'nbsp')).toEqual([]);
+  expect(words.filter((word) => !/^[\p{L}\p{N}]+[+#]*$/u.test(word) || word === 'nbsp')).toEqual([]);
 });

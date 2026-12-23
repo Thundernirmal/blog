@@ -172,6 +172,7 @@ test('a preview stays while the pointer crosses other links to reach it, and a c
   const name = page.locator('[data-look]:visible .inside-name');
   await link.hover();
   const text = (await link.textContent())!;
+  const href = (await link.getAttribute('href'))!;
   await expect(name).toHaveText(text);
   const start = (await link.boundingBox())!;
   const panel = (await page.locator('.inside-look').boundingBox())!;
@@ -182,7 +183,6 @@ test('a preview stays while the pointer crosses other links to reach it, and a c
   await expect(name).toHaveText(text);
   await page.mouse.down();
   await page.mouse.up();
-  const href = (await link.getAttribute('href'))!;
   await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
 });
 

@@ -10,9 +10,12 @@ const searchField = () => document.querySelector<HTMLInputElement>('pagefind-inp
 
 /** The text typed while Search opens; undefined when it is not opening. */
 let typed: string | undefined;
+/** Counts the times Search was asked for, to tell the latest from one it replaced. */
+let requests = 0;
 
 function openSearch(link: HTMLElement | null): void {
   typed ??= '';
+  requests += 1;
   // Naming the search link as the source gives the shortcut the same pending feedback as a tap.
   navigate('/search/', { info: { focusSearch: true }, sourceElement: link ?? undefined }).catch((error) => {
     typed = undefined;
@@ -68,7 +71,16 @@ export function initSearchFocus(): void {
 
   // Going anywhere else drops what was typed.
   document.addEventListener('astro:before-preparation', (event) => {
-    if (!event.info?.focusSearch) typed = undefined;
+    if (!event.info?.focusSearch) {
+      typed = undefined;
+      return;
+    }
+    // A link within the page cancels the visit without another event. Asking for Search again cancels it
+    // too, and keeps the text.
+    const request = requests;
+    event.signal.addEventListener('abort', () => {
+      if (request === requests) typed = undefined;
+    });
   });
   window.addEventListener('pagehide', () => (typed = undefined));
 

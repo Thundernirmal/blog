@@ -107,6 +107,22 @@ test('going elsewhere drops what was typed for Search', async ({ page }) => {
   await expect(searchField(page)).toHaveValue('');
 });
 
+test('a link within the page cancels Search and gives the keys back to the page', async ({ page }) => {
+  await page.goto('/blog/windows-subsystem-for-linux-wsl/');
+  const release = await hold(page, searchPage);
+  try {
+    await page.keyboard.press('Control+K');
+    await expect(status(page)).toHaveText('Loading Search articles…');
+    await page.evaluate(() => document.querySelector<HTMLAnchorElement>('[data-toc-link]')!.click());
+    await expect(page).toHaveURL(/#.+$/);
+    const keptByPage = () => page.evaluate(() => [' ', 'a', 'Backspace'].map((key) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))));
+    await expect.poll(keptByPage).toEqual([true, true, true]);
+  } finally {
+    release();
+  }
+});
+
 test('the Search link opens ready to type by mouse and by keyboard', async ({ page }) => {
   const link = page.locator('[data-search-link]');
   await page.goto('/blog/');

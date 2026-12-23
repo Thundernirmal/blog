@@ -4,6 +4,13 @@ import { expectScroll, followInPlace, scrollSettled } from './scroll';
 
 // The article page: byline, age note, contents list, pictures and sharing.
 const WSL = '/blog/windows-subsystem-for-linux-wsl/';
+// The articles brought over from Medium. A new one may have neither a link there nor a contents list.
+const imported = publishedPosts().filter(({ path }) => [
+  WSL,
+  '/blog/guide-to-computer-storage/',
+  '/blog/features-that-are-nice-to-have-e1-mobile-madness/',
+  '/blog/noobs-point-of-view-on-cryptocurrency/',
+].includes(path));
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 1024;
 
 test('an article names its author beside the date on the first phone screen', async ({ page }) => {
@@ -21,8 +28,9 @@ test('an article names its author beside the date on the first phone screen', as
   }
 });
 
-test('every article says when it was written and links to Medium at its end, in a new tab', async ({ page }) => {
-  for (const { path, date } of publishedPosts()) {
+test('every imported article says when it was written and links to Medium at its end, in a new tab', async ({ page }) => {
+  expect(imported).toHaveLength(4);
+  for (const { path, date } of imported) {
     await page.goto(path);
     await expect(page.getByRole('note')).toHaveText(`Written in ${date.slice(-4)} and kept as published on Medium. Some details are out of date.`);
     const link = page.locator('main').getByRole('link', { name: 'First published on Medium (opens in a new tab)' });
@@ -57,7 +65,7 @@ for (const [width, height] of [[320, 800], [390, 844], [844, 390]] as const) {
     test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
-    for (const { path } of publishedPosts()) {
+    for (const { path } of imported) {
       await page.goto(path);
       const list = page.locator('details[data-table-of-contents]');
       const ids = await list.locator('a').evaluateAll((links) => links.map((link) => decodeURIComponent((link as HTMLAnchorElement).hash.slice(1))));

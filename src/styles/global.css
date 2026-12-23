@@ -1458,6 +1458,17 @@
     outline-offset: 2px;
   }
 
+  /* The line under the current page is a background, which this mode removes. Search's box is transparent
+     elsewhere, which this mode does not keep. */
+  .site-nav-underline {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .site-nav-search:not([aria-current="page"])::before {
+    border-color: Canvas;
+  }
+
   /* Both contents lists scroll, which would clip the sides, and the contents line touches the header. */
   [data-toc-link]:focus-visible,
   .toc-disclosure > summary:focus-visible {
