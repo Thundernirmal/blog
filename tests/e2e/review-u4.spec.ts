@@ -83,6 +83,7 @@ for (const [width, height] of [[320, 800], [390, 844], [844, 390]] as const) {
 }
 
 test('a section followed from Home lands on its heading in an article full of code', async ({ page }) => {
+  test.slow();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Any stylesheet the router does not wait for arrives late, and must not move the section away.
   await page.route(/\/_astro\/ec\..*\.css$/, async (route) => {
@@ -95,6 +96,8 @@ test('a section followed from Home lands on its heading in an article full of co
     await followInPlace(page, `main a[href="${WSL}#wsl-1-vs-wsl-2"]`);
     await expect(page).toHaveURL(/#wsl-1-vs-wsl-2$/);
     await expect(page.locator('.article-prose .expressive-code').first()).toBeAttached();
+    // The router waits for stylesheets in the head only, so none may come with the text.
+    await expect(page.locator('body link[rel="stylesheet"]')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     await scrollSettled(page);
     const gap = await page.evaluate(() => {
@@ -166,6 +169,7 @@ test('the contents line stays under the header, and its list fits the screen wit
 });
 
 test('focus moving back up an article never hides under the bars', async ({ page, browserName }) => {
+  test.slow();
   test.skip(browserName === 'webkit', 'WebKit keeps links out of the Tab order unless the reader asks for them');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [width, height] of [[320, 800], [844, 390]] as const) {

@@ -776,10 +776,10 @@
     background: var(--background);
   }
 
-  /* Followed sections and focus stop below that line too. Its height belongs to the targets rather than to
-     the page's scroll padding, as Firefox scrolls to a section followed from another page before it has
-     restyled <html>. */
-  @container page (width < 59rem) {
+  /* Followed sections and focus stop below that line too. Firefox scrolls to a section followed from another
+     page before it has restyled <html> or measured containers, so the line's height belongs to the targets,
+     under a media query: the width where the rail replaces the line, plus the gutters. */
+  @media (width < 63.5rem) {
     .toc-disclosure ~ div :is(h2, h3, h4, a, button, [tabindex]) {
       scroll-margin-top: 2.875rem;
     }

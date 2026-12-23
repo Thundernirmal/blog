@@ -72,11 +72,19 @@ import { Maximize2Icon, XIcon } from 'lucide-react';
     const returnFocus = () => {
       view.replaceChildren();
       opener?.focus({ preventScroll: true });
+      opener = null;
+    };
+
+    // Firefox leaves a tall picture half under the header when focus reaches it and part of it shows.
+    const revealFocused = (event: FocusEvent) => {
+      const button = (event.target as Element).closest('.image-zoom:focus-visible');
+      if (button && button !== opener) button.scrollIntoView({ block: 'nearest' });
     };
 
     const listening = new AbortController();
     const { signal } = listening;
     prose.addEventListener('click', open, { signal });
+    prose.addEventListener('focusin', revealFocused, { signal });
     dialog.addEventListener('click', closeFromBackdrop, { signal });
     dialog.addEventListener('close', returnFocus, { signal });
     // Reports once straight away, then again when a turned phone or a narrower window shrinks the pictures.
