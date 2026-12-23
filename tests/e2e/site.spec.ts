@@ -528,7 +528,7 @@ test('the table of contents uses the right responsive control', async ({ page })
   }
 });
 
-test('a section chosen from the phone contents list lands just below the header', async ({ page }) => {
+test('a section chosen from the phone contents list lands just below the contents line', async ({ page }) => {
   // With motion on, as the list folding away is what once carried the heading out of view.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const width of [320, 390]) {
@@ -545,7 +545,7 @@ test('a section chosen from the phone contents list lands just below the header'
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
       await expect(disclosure).not.toHaveAttribute('open');
       const gap = () => page.evaluate((target) => document.getElementById(target)!.getBoundingClientRect().top
-        - document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom, id);
+        - document.querySelector('details[data-table-of-contents] > summary')!.getBoundingClientRect().bottom, id);
       // Settled: in place, and still there once everything has stopped moving.
       await expect.poll(gap, { message: `${id} at ${width}px` }).toBeLessThanOrEqual(40);
       await page.waitForTimeout(700);
@@ -563,7 +563,8 @@ test('the table of contents highlights the section in view', async ({ page }) =>
     : page.locator('nav[data-table-of-contents]');
 
   await expect(tableOfContents.locator('a[href="#timeline"]')).toHaveAttribute('aria-current', 'location');
-  await expect(page.locator('[data-toc-current]').first()).toHaveText('Timeline');
+  // The contents line names no section until the text reaches one.
+  await expect(page.locator('[data-toc-current]')).toHaveText('');
 
   await page.locator('#wsl-1-vs-wsl-2').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
   await expect(tableOfContents.locator('a[href="#wsl-1-vs-wsl-2"]')).toHaveAttribute('aria-current', 'location');

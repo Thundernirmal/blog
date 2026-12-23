@@ -9,7 +9,7 @@ interface Props {
 const { title, text } = Astro.props;
 ---
 
-<div class="inline-flex items-center gap-2" data-share-control>
+<div class="share-control inline-flex items-center gap-2" data-share-control>
   <button
     type="button"
     class="text-link wrap-anywhere"
@@ -23,7 +23,7 @@ const { title, text } = Astro.props;
   </button>
   <span class="sr-only" aria-live="polite" data-share-status></span>
   {/* As on nirmalkatariya.com: when the clipboard refuses, offer the address to copy by hand. */}
-  <dialog class="share-dialog" aria-labelledby="share-dialog-title" data-share-dialog>
+  <dialog class="article-dialog share-dialog" aria-labelledby="share-dialog-title" data-share-dialog>
     <form method="dialog" class="grid gap-4">
       <p id="share-dialog-title" class="text-pretty">Clipboard unavailable. Copy this article link manually.</p>
       <input class="share-dialog-input" type="url" readonly aria-label="Article link" data-share-url />
@@ -82,7 +82,8 @@ const { title, text } = Astro.props;
         const shareData = {
           title: button.dataset.shareTitle ?? document.title,
           text: button.dataset.shareText ?? '',
-          url: window.location.href,
+          // The article itself, without the section or query in the address bar.
+          url: document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? window.location.href,
         };
 
         try {
@@ -136,26 +137,19 @@ const { title, text } = Astro.props;
   };
 
   document.addEventListener('astro:page-load', initializeShareButtons);
+  document.addEventListener('astro:before-swap', () => cleanUpShareButtons?.());
   initializeShareButtons();
 </script>
 
 <style>
+  /* Sharing needs a script. Without one the theme is never set either. */
+  :global(html:not([data-theme])) .share-control {
+    display: none;
+  }
+
   .share-dialog {
-    margin: auto;
     width: min(32rem, calc(100vw - 2rem));
-    border: 1px solid var(--border);
-    background: var(--background);
-    color: var(--foreground);
     padding: 1.25rem;
-  }
-
-  /* The same deep scrim as the portfolio's menu, so the panel lifts off the page in either flavour. */
-  .share-dialog::backdrop {
-    background: color-mix(in oklab, var(--ctp-crust) 80%, transparent);
-  }
-
-  :global([data-theme="latte"]) .share-dialog::backdrop {
-    background: color-mix(in oklab, var(--ctp-text) 44%, transparent);
   }
 
   .share-dialog-input {

@@ -690,13 +690,84 @@
     text-wrap: pretty;
   }
 
-  /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. */
-  .post-column {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  /* Who wrote it and when run on as one line of text, so a phone needs two lines at most. */
+  .byline {
+    @apply text-[0.9375rem] leading-6 text-muted-foreground;
   }
 
+  .byline > p {
+    display: inline;
+  }
+
+  .byline a {
+    @apply relative font-medium text-foreground underline outline-none focus-visible:ring-3 focus-visible:ring-ring;
+    text-decoration-color: var(--input);
+    text-underline-offset: 0.3em;
+  }
+
+  .byline a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* A 44px target for a finger, without making the line any taller. */
+  .byline a::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem 0;
+  }
+
+  /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. On a
+     narrow page it is a flex column, not a grid, whose rows would keep the contents line from sticking. */
+  .post-column {
+    @apply flex min-w-0 flex-col gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  }
+
+  /* The closed contents line stays in view under the header, tucked 1px below its rule. */
+  .toc-disclosure {
+    position: sticky;
+    top: calc(var(--site-header-height, 3.5rem) - 1px);
+    z-index: 10;
+    background: var(--background);
+  }
+
+  /* It touches the header, inside the space kept clear below it, and takes that space back: focusing it
+     must not scroll the page. */
   .toc-disclosure > summary {
     column-gap: 0.75rem;
+    scroll-margin-top: -1rem;
+  }
+
+  .toc-disclosure > summary:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The open list lies over the text, so opening and closing it never moves the page, and scrolls inside
+     the screen. Browsers without ::details-content open it in place instead. */
+  .toc-disclosure::details-content {
+    position: absolute;
+    inset: calc(100% + 1px) 0 auto;
+  }
+
+  .toc-menu {
+    max-height: calc(100dvh - var(--site-header-height, 3.5rem) - 4rem);
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  /* Followed sections and focus stop below that line too. Firefox scrolls to a section followed from another
+     page before it has restyled <html> or measured containers, so the line's height belongs to the targets,
+     under a media query: the width where the rail replaces the line, plus the gutters. */
+  @media (width < 63.5rem) {
+    .toc-disclosure ~ div :is(h2, h3, h4, a, button, [tabindex]) {
+      scroll-margin-top: 2.875rem;
+    }
+  }
+
+  /* The measured height is missing, or 0, just as a page arrives and scrolls to its section. The header is
+     never shorter than this. */
+  html:has(.article-prose) {
+    scroll-padding-top: calc(max(var(--site-header-height, 57px), 57px) + 1rem);
   }
 
   .toc-rail {
@@ -705,6 +776,7 @@
 
   @container page (min-width: 59rem) {
     .post-column {
+      display: grid;
       grid-template-columns: 15rem minmax(0, 45rem);
       align-items: start;
     }
@@ -746,8 +818,21 @@
     transition: translate 0.45s var(--ease-out-expo), height 0.45s var(--ease-out-expo);
   }
 
+  /* High contrast repaints backgrounds in the page colour, which would leave a gap at the current section. */
+  @media (forced-colors: active) {
+    .toc-list::before {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+
+    [data-toc-link]:focus-visible {
+      outline-offset: -3px !important;
+    }
+  }
+
+  /* The ring sits inside the link: both lists clip whatever reaches past their edges. */
   .toc-link {
-    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
+    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset;
     transition: color 0.2s ease;
   }
 
@@ -757,6 +842,20 @@
 
   .toc-link[aria-current="location"] {
     @apply text-foreground;
+  }
+
+  /* The panels an article opens over itself: the link to copy by hand, and an enlarged picture. */
+  .article-dialog {
+    @apply m-auto border bg-background text-foreground;
+  }
+
+  /* The same deep scrim as the portfolio's menu, so the panel lifts off the page in either flavour. */
+  .article-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-crust) 80%, transparent);
+  }
+
+  [data-theme="latte"] .article-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-text) 44%, transparent);
   }
 
   /* Older/Newer: the notes either side, each with its spine on the edge it opens from. */
@@ -1163,8 +1262,20 @@
     @apply grid gap-3;
   }
 
-  .article-prose img {
-    @apply h-auto max-w-full rounded-lg border bg-card;
+  /* Latte's mantle in both themes: photographs cover it, and dark logos drawn on nothing need it. */
+  .article-prose img,
+  .image-dialog img {
+    @apply h-auto max-w-full rounded-lg border;
+    background: #e6e9ef;
+  }
+
+  /* A picture shown well below its own size opens at that size (ImageDialog.astro). */
+  .image-zoom {
+    @apply relative block w-fit max-w-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-ring;
+  }
+
+  .image-zoom > svg {
+    @apply absolute right-2 bottom-2 size-7 border bg-background p-1.5 text-foreground print:hidden;
   }
 
   .article-prose figcaption,
@@ -1443,10 +1554,6 @@ main:has(> article > .note-cover) {
   .fold[open]::details-content {
     height: auto;
     opacity: 1;
-  }
-
-  .fold[data-instant]::details-content {
-    transition: none;
   }
 
   /* The note being followed, as marked by src/lib/note-transition.ts: its picture grows into the cover of

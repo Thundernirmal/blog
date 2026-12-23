@@ -1,0 +1,140 @@
+---
+import { Maximize2Icon, XIcon } from 'lucide-react';
+---
+
+{/* Screenshots shrink on a phone until their text is too small to read. The script turns each picture
+    shown well below its own size into a button that opens it here at full size, to pan around. Without
+    a script they stay pictures. */}
+<dialog class="article-dialog image-dialog" aria-label="Enlarged picture" data-image-dialog data-pagefind-ignore>
+  <form method="dialog" class="flex justify-end border-b px-4">
+    <button class="text-link" type="submit"><XIcon className="link-icon" aria-hidden="true" />Close</button>
+  </form>
+  <div class="image-dialog-view" tabindex="0" role="group" aria-label="Picture at full size" data-image-view></div>
+</dialog>
+<template data-image-zoom>
+  <button class="image-zoom" type="button" aria-haspopup="dialog"><span class="sr-only">Enlarge: </span><Maximize2Icon aria-hidden="true" /></button>
+</template>
+
+<script>
+  let cleanUpImageDialog: (() => void) | undefined;
+
+  /** The largest file offered for a picture, and how wide it is. */
+  const largestFile = (image: HTMLImageElement) => {
+    const files = [...image.srcset.matchAll(/(\S+)\s+(\d+)w/g)].map(([, src, width]) => ({ src, width: Number(width) }));
+    return files.reduce((largest, file) => (file.width > largest.width ? file : largest), {
+      src: image.src,
+      width: Number(image.getAttribute('width')) || image.naturalWidth,
+    });
+  };
+
+  const initializeImageDialog = () => {
+    cleanUpImageDialog?.();
+    cleanUpImageDialog = undefined;
+
+    const prose = document.querySelector<HTMLElement>('.article-prose');
+    const dialog = document.querySelector<HTMLDialogElement>('[data-image-dialog]');
+    const view = dialog?.querySelector<HTMLElement>('[data-image-view]');
+    const template = document.querySelector<HTMLTemplateElement>('template[data-image-zoom]');
+    if (!prose || !dialog || !view || !template) return;
+
+    let opener: HTMLElement | null = null;
+
+    const wrapSmallImages = () => {
+      for (const image of prose.querySelectorAll('img')) {
+        if (image.closest('a, button') || image.clientWidth === 0 || image.clientWidth > largestFile(image).width * 0.75) continue;
+        const button = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        image.before(button);
+        // Named "Enlarge: " and then by the picture's own description.
+        button.querySelector('span')!.after(image);
+      }
+    };
+
+    const open = (event: MouseEvent) => {
+      const button = (event.target as Element).closest<HTMLElement>('.image-zoom');
+      const image = button?.querySelector('img');
+      if (!button || !image) return;
+      opener = button;
+      const { src, width } = largestFile(image);
+      const picture = new Image(width, Math.round((width * image.clientHeight) / image.clientWidth));
+      picture.alt = image.alt;
+      picture.src = src;
+      view.replaceChildren(picture);
+      dialog.showModal();
+      view.scrollTo(0, 0);
+    };
+
+    // Clicking the backdrop closes it, like Escape does.
+    const closeFromBackdrop = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+
+    // Safari does not focus a clicked button, so hand focus back to it explicitly.
+    const returnFocus = () => {
+      view.replaceChildren();
+      opener?.focus({ preventScroll: true });
+      opener = null;
+    };
+
+    // Firefox leaves a tall picture half under the header when focus reaches it and part of it shows.
+    const revealFocused = (event: FocusEvent) => {
+      const button = (event.target as Element).closest('.image-zoom:focus-visible');
+      if (!button || button === opener) return;
+      // After the browser's own scroll, and only when that left the top covered.
+      requestAnimationFrame(() => {
+        const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + parseFloat(getComputedStyle(button).scrollMarginTop);
+        if (button.getBoundingClientRect().top < clear) button.scrollIntoView({ block: 'start' });
+      });
+    };
+
+    const listening = new AbortController();
+    const { signal } = listening;
+    prose.addEventListener('click', open, { signal });
+    prose.addEventListener('focusin', revealFocused, { signal });
+    dialog.addEventListener('click', closeFromBackdrop, { signal });
+    dialog.addEventListener('close', returnFocus, { signal });
+    // Reports once straight away, then again when a turned phone or a narrower window shrinks the pictures.
+    const proseSize = new ResizeObserver(wrapSmallImages);
+    proseSize.observe(prose);
+
+    cleanUpImageDialog = () => {
+      listening.abort();
+      proseSize.disconnect();
+    };
+  };
+
+  document.addEventListener('astro:page-load', initializeImageDialog);
+  document.addEventListener('astro:before-swap', () => cleanUpImageDialog?.());
+  initializeImageDialog();
+</script>
+
+<style>
+  .image-dialog {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .image-dialog[open] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .image-dialog-view {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .image-dialog-view:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: -3px;
+  }
+
+  .image-dialog-view :global(img) {
+    max-width: none;
+    border: 0;
+  }
+
+  /* The page behind keeps its place while a picture is panned. */
+  :global(html:has(.image-dialog[open])) {
+    overflow: hidden;
+  }
+</style>
