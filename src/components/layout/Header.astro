@@ -102,6 +102,7 @@ const links = [
   import { initNavUnderline } from '@/lib/nav-underline';
   import { initNavigationStatus } from '@/lib/navigation-status';
   import { initNoteTransition } from '@/lib/note-transition';
+  import { initSearchLayout } from '@/lib/search-layout';
   import { initTheme } from '@/lib/theme';
 
   initNavigationStatus();
@@ -109,6 +110,7 @@ const links = [
   initMotion();
   initNoteTransition();
   initNavUnderline();
+  initSearchLayout();
 
   // Scope focus to this navigation. A cancelled shortcut must not affect a later Search visit.
   document.addEventListener('astro:before-swap', (rawEvent) => {

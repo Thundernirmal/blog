@@ -368,7 +368,7 @@ The exact component split may be consolidated during implementation when a file 
 - React integration only for server-rendered shadcn source components; no hydration unless required.
 - shadcn Base Nova/Base UI and Lucide icons.
 - Official `@astrojs/sitemap` and `@astrojs/rss` packages.
-- Pagefind runs after Astro build and writes its static index into `dist/pagefind`.
+- Pagefind runs after Astro build and writes its static index into `dist/pagefind/<version>`, so a cached older release never meets a new index.
 - `astro-expressive-code` for Catppuccin syntax highlighting, labelled code frames, overflow handling, and copy controls. Its current peer range explicitly includes Astro 7; configuration remains build-time and article code stays readable without JavaScript.
 - Import-only tooling for RSS parsing, HTML cleanup, HTML-to-Markdown conversion, and local image download.
 

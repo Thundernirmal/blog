@@ -8,7 +8,14 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
-/pagefind/*
+# Only these Pagefind files are named by their content. Its script, worker and wasm are not.
+/pagefind/*.pf_meta
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/*.pf_index
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/*.pf_fragment
   Cache-Control: public, max-age=31536000, immutable
 
 /*.png

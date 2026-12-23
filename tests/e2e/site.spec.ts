@@ -826,12 +826,14 @@ test('Back returns to the section link that was followed', async ({ page }) => {
 
 test('Back, Forward and reload return an article to where it was left', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Short enough that even the briefest note scrolls.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
   await page.goto('/blog/');
-  await followInPlace(page, 'main a[href="/blog/windows-subsystem-for-linux-wsl/"]');
+  await followInPlace(page, `main a[href="${publishedPosts()[0]!.path}"]`);
   await expect(page.locator('article h1')).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 1200));
+  await page.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
   const left = await scrollSettled(page);
-  expect(left).toBeGreaterThan(1000);
+  expect(left).toBeGreaterThan(0);
 
   await page.reload();
   await expectScroll(page, left);
@@ -877,6 +879,13 @@ for (const query of ['?q=a', '?utm_source=email&q=a']) {
     await expectRestored();
     await followInPlace(page, `.pf-result-link[href="${href}"]`);
     await expect(page.locator('article h1')).toBeVisible();
+    await page.goBack();
+    await expectRestored();
+    // A reloaded article never loaded the search page's own script.
+    await page.goForward();
+    await expect(page.locator('article h1')).toBeAttached();
+    await page.reload();
+    await expect(page.locator('article h1')).toBeAttached();
     await page.goBack();
     await expectRestored();
     await followInPlace(page, '[data-site-header] a[href="/tags/"]');
