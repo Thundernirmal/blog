@@ -361,14 +361,14 @@ The exact component split may be consolidated during implementation when a file 
 
 ### 12.1 Runtime and dependencies
 
-- Node.js `>=24.18.1`, matching `zsh-web` and pinned for Cloudflare builds.
+- Node.js `>=24.24.0`, pinned for Cloudflare builds.
 - npm with a committed lockfile and `npm ci` in CI.
 - Astro 7 static output.
 - Tailwind CSS 4 through `@tailwindcss/vite`.
 - React integration only for server-rendered shadcn source components; no hydration unless required.
 - shadcn Base Nova/Base UI and Lucide icons.
 - Official `@astrojs/sitemap` and `@astrojs/rss` packages.
-- Pagefind runs after Astro build and writes its static index into `dist/pagefind`.
+- Pagefind runs after Astro build and writes its static index into `dist/pagefind/<version>`, so a cached older release never meets a new index.
 - `astro-expressive-code` for Catppuccin syntax highlighting, labelled code frames, overflow handling, and copy controls. Its current peer range explicitly includes Astro 7; configuration remains build-time and article code stays readable without JavaScript.
 - Import-only tooling for RSS parsing, HTML cleanup, HTML-to-Markdown conversion, and local image download.
 
@@ -473,7 +473,7 @@ Deployment model: Git-connected Cloudflare Pages project.
 | Install | `npm ci` (managed by Pages) |
 | Build command | `npm run build` |
 | Build output | `dist` |
-| Node | `24.18.1` or the approved later Node 24 release |
+| Node | `24.24.0` or the approved later Node 24 release |
 | Adapter | None; static output |
 
 Additional rules:

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 // Contracts on the emitted HTML, headers and chunks. No browser engine changes
@@ -54,4 +54,28 @@ test('every Search link opts out of hover prefetch', async () => {
     expect(links.length, file).toBeGreaterThan(0);
     for (const link of links) expect(link, file).toContain('data-astro-prefetch="false"');
   }
+});
+
+test('a browser that cached an older Pagefind never pairs it with the current index', async ({ page }) => {
+  const { version } = JSON.parse(await readFile('node_modules/pagefind/package.json', 'utf8'));
+  // Pagefind's script, worker and wasm have the same names in every release, so the folder tells them apart.
+  expect(await readdir('dist/pagefind')).toEqual([version]);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await page.goto('/search/?q=linux');
+  await expect(page.locator('.pf-result-link').first()).toHaveAttribute('href', /^\/blog\//);
+  const pagefind = requests.filter((path) => path.startsWith('/pagefind/'));
+  expect(pagefind).toContain(`/pagefind/${version}/pagefind.js`);
+  expect(pagefind.filter((path) => !path.startsWith(`/pagefind/${version}/`))).toEqual([]);
+
+  // Within one release the index still changes, so only files named by their content may be kept for good.
+  const kept = [...(await readFile('dist/_headers', 'utf8')).matchAll(/^(\/\S*)\n(?: {2}.*\n)*? {2}Cache-Control:.*immutable/gm)]
+    .map(([, pattern]) => new RegExp(`^${pattern!.split('*').map((part) => part.replace(/[.\\/]/g, '\\$&')).join('.*')}$`));
+  expect(kept.length).toBeGreaterThan(1);
+  const files = (await readdir('dist/pagefind', { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => `/${entry.parentPath.replace(/^dist\/?/, '')}/${entry.name}`);
+  const immutable = files.filter((file) => kept.some((pattern) => pattern.test(file)));
+  expect(immutable.length).toBeGreaterThan(0);
+  expect(immutable.filter((file) => !/_[\da-f]{7,}\.pf_(meta|index|fragment)$/.test(file))).toEqual([]);
 });

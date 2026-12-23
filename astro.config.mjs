@@ -67,14 +67,15 @@ export default defineConfig({
       rolldownOptions: {
         output: {
           // One shared chunk for the router, prefetch and the small helpers the
-          // header and share buttons import, instead of several tiny requests.
+          // header, search page and share buttons import, instead of several tiny requests.
           codeSplitting: {
             groups: [
               {
                 name: 'router',
                 test: (id) => /\/astro\/(?:dist|virtual-modules)\/(?:transitions|prefetch)/.test(id)
                   || id.endsWith('astro:transitions/client')
-                  || id.endsWith('/src/lib/haptics.ts'),
+                  || id.endsWith('/src/lib/haptics.ts')
+                  || id.endsWith('/src/lib/search-layout.ts'),
                 priority: 1,
               },
             ],

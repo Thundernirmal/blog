@@ -143,7 +143,7 @@ const structuredData = {
   {/* The sister sites end on a full-colour section. A feed address needs only a strip of it. */}
   <section class="home-feed tone-ground full-bleed" aria-labelledby="home-feed">
     <h2 id="home-feed">RSS feed</h2>
-    <a class="home-feed-address" href="/rss.xml" data-feed-url>{feedUrl}</a>
+    <a class="home-feed-address" href="/rss.xml"><span class="sr-only">RSS feed: </span><span data-feed-url>{feedUrl}</span></a>
     <button type="button" class="home-feed-copy" data-feed-copy={feedUrl}>
       <span class="home-feed-icon"><CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><CheckIcon size={16} strokeWidth={2} aria-hidden="true" /></span><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
     </button>
