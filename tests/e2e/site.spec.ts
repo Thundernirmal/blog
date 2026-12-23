@@ -214,6 +214,12 @@ test('the about page reflects the current profile and portfolio variants', async
   await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveAttribute('href', 'https://nirmalkatariya.com');
   // Named parts beside their text, separated by rules rather than boxed.
   await expect(page.locator('.split-section')).toHaveCount(2);
+  // Mail opens in the reader's mail app, so these links are not marked as leaving the site.
+  for (const name of ['Email', 'Tell me']) {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', 'mailto:contact@nirmalkatariya.com');
+    await expect(link).not.toHaveAttribute('target');
+  }
   // Off-site links say so: a trailing Lucide ArrowUpRight and a new-tab note for screen readers.
   for (const name of ['Personal Site', 'Retro Site', 'GitHub', 'Medium']) {
     const link = page.locator('main').getByRole('link', { name: `${name} (opens in a new tab)` });
@@ -1116,7 +1122,8 @@ test('the 404 page shows the shared terminal window and recovery links', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Path not found.' })).toBeVisible();
   const terminal = page.locator('.terminal-window');
   await expect(terminal.locator('.terminal-title')).toHaveText('nirmal@Tiger: ~/notes');
-  await expect(terminal).toContainText('cd: no such file or directory: /requested/page');
+  // At its own address there is no missing path to name. review-p1.spec.ts covers real ones.
+  await expect(terminal).toContainText('cd: no such file or directory: the page you asked for');
   await expect(terminal.locator('.terminal-status-end')).toHaveText('exit 1');
   const recovery = page.getByRole('navigation', { name: 'Recovery links' });
   for (const name of ['Home', 'Blog', 'Search']) await expect(recovery.getByRole('link', { name, exact: true })).toBeVisible();
