@@ -30,10 +30,12 @@ const resultTemplate = `<li class="pf-result">
     <pagefind-results show-images="false" hide-sub-results="true">
       <script type="text/pagefind-template" data-template="result" set:html={resultTemplate} is:inline />
     </pagefind-results>
-    {/* A reload restores the position while the page is still parsing, so reserve the height here (see the script below). */}
+    {/* A reload restores the position while the page is still parsing, so the height is reserved here (see the script below). */}
     <script is:inline>
       try {
-        document.getElementById('article-search').style.minHeight = sessionStorage.getItem(`search-height:${innerWidth}${location.search}`) ?? '';
+        const query = new URLSearchParams(location.search).get('q')?.trim();
+        const layout = query && JSON.parse(sessionStorage.getItem(`search-layout:${innerWidth}:${query}`));
+        if (layout) document.getElementById('article-search').style.minHeight = `${layout.height}px`;
       } catch {}
     </script>
   </section>
@@ -44,7 +46,7 @@ const resultTemplate = `<li class="pf-result">
   </section>
 
   <script>
-    import '@pagefind/component-ui';
+    import { getInstanceManager } from '@pagefind/component-ui';
     import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 
     const setupSearch = () => {
@@ -71,31 +73,64 @@ const resultTemplate = `<li class="pf-result">
       else url.searchParams.delete('q');
       if (url.href === location.href) return;
       history.replaceState(history.state, '', url);
-      document.getElementById('article-search')!.style.minHeight = '';
+      reserveHeight(document);
     };
 
-    // Results render after Back, Forward or a reload has restored the scroll position, which a
-    // page still missing them would cut short. Remember how tall they were and reserve it.
-    const heightKey = (search: string) => `search-height:${innerWidth}${search}`;
-    const rememberHeight = () => {
-      const section = document.getElementById('article-search');
-      // On Back the address has already changed, so the field names the query.
-      const query = section?.querySelector<HTMLInputElement>('pagefind-input input')?.value.trim();
-      if (!section || !query || !section.querySelector('.pf-result-link')) return;
+    // Back, Forward and reload restore the scroll position before the results are in, and Pagefind
+    // then fills in only the rows near the screen. Remember how tall the results and each row were:
+    // the section keeps that height until its rows exist, and an unfilled row keeps its own.
+    interface Layout { height: number; rows: number[] }
+    const layoutKey = (query: string) => `search-layout:${innerWidth}:${query}`;
+    const savedLayout = (query: string): Layout | null => {
       try {
-        sessionStorage.setItem(heightKey(`?${new URLSearchParams({ q: query })}`), `${section.offsetHeight}px`);
+        return JSON.parse(sessionStorage.getItem(layoutKey(query)) ?? 'null');
+      } catch {
+        return null;
+      }
+    };
+    const reserveHeight = (page: Document, layout?: Layout | null) => {
+      const section = page.getElementById('article-search');
+      if (section) section.style.minHeight = layout ? `${layout.height}px` : '';
+    };
+
+    const pagefind = getInstanceManager().getInstance('default');
+    // The query the rows on the page belong to: the field runs ahead of it while someone types.
+    let shownQuery = '';
+    const rows = () => [...document.querySelectorAll<HTMLElement>('#article-search .pf-result')];
+    pagefind.on('results', () => {
+      shownQuery = pagefind.searchTerm.trim();
+      // The rows are added by Pagefind's own listener, which may run after this one.
+      queueMicrotask(() => {
+        const layout = savedLayout(shownQuery);
+        const added = rows();
+        if (layout?.rows.length === added.length) {
+          for (const [index, row] of added.entries()) {
+            row.style.boxSizing = 'border-box';
+            row.style.height = `${layout.rows[index]}px`;
+          }
+        }
+        reserveHeight(document);
+      });
+    });
+    pagefind.on('error', () => reserveHeight(document));
+
+    const rememberLayout = () => {
+      const shown = rows();
+      if (!shownQuery || !shown.length) return;
+      const height = document.getElementById('article-search')!.getBoundingClientRect().height;
+      const layout: Layout = { height, rows: shown.map((row) => row.getBoundingClientRect().height) };
+      try {
+        sessionStorage.setItem(layoutKey(shownQuery), JSON.stringify(layout));
       } catch {}
     };
     document.addEventListener('astro:before-swap', (rawEvent) => {
       const event = rawEvent as TransitionBeforeSwapEvent;
-      rememberHeight();
-      const section = event.newDocument.getElementById('article-search');
-      if (!section || event.navigationType !== 'traverse') return;
-      try {
-        section.style.minHeight = sessionStorage.getItem(heightKey(event.to.search)) ?? '';
-      } catch {}
+      rememberLayout();
+      if (event.navigationType !== 'traverse') return;
+      const query = event.to.searchParams.get('q')?.trim();
+      if (query) reserveHeight(event.newDocument, savedLayout(query));
     });
-    window.addEventListener('pagehide', rememberHeight);
+    window.addEventListener('pagehide', rememberLayout);
     document.addEventListener('input', (event) => {
       if (event.target instanceof Element && event.target.matches('pagefind-input input')) syncQuery();
     });

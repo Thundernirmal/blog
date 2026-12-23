@@ -849,39 +849,72 @@ test('Back, Forward and reload return an article to where it was left', async ({
   await expectScroll(page, left);
 });
 
-test('Back, Forward and reload return search results to where they were left', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
-  await page.goto('/');
-  await page.locator('[data-search-link]').click();
-  await page.locator('pagefind-input input').fill('a');
-  // Every result has a row from the start; Pagefind fills each one in as it nears the screen.
-  const results = page.locator('.pf-result');
-  await expect(results).toHaveCount(publishedPosts().length);
+for (const query of ['?q=a', '?utm_source=email&q=a']) {
+  test(`Back, Forward and reload return search results to where they were left (${query})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+    await page.goto('/');
+    await page.goto(`/search/${query}`);
+    // Every result has a row from the start; Pagefind fills each one in as it nears the screen.
+    await expect(page.locator('.pf-result')).toHaveCount(publishedPosts().length);
+    await expect(page.locator('.search-topics')).toBeHidden();
+    await page.locator('.pf-result').last().scrollIntoViewIfNeeded();
+    await expect(page.locator('.pf-result').last().locator('.pf-result-link')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const left = await scrollSettled(page);
+    expect(left).toBeGreaterThan(0);
+    // The same offset is not enough: rows of other heights above it would move what was on screen.
+    const href = (await page.locator('.pf-result').last().locator('.pf-result-link').getAttribute('href'))!;
+    const link = page.locator(`.pf-result-link[href="${href}"]`);
+    const top = (await link.boundingBox())!.y;
+    const expectRestored = async () => {
+      await expect(link).toBeVisible();
+      await expectScroll(page, left);
+      await expect.poll(async () => Math.abs((await link.boundingBox())!.y - top)).toBeLessThanOrEqual(2);
+    };
+
+    await page.reload();
+    await expectRestored();
+    await followInPlace(page, `.pf-result-link[href="${href}"]`);
+    await expect(page.locator('article h1')).toBeVisible();
+    await page.goBack();
+    await expectRestored();
+    await followInPlace(page, '[data-site-header] a[href="/tags/"]');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+    await followInPlace(page, '[data-site-header] a[href="/about/"]');
+    await expect(page).toHaveURL(/\/about\/$/);
+    await page.evaluate(() => history.go(-2));
+    await expectRestored();
+    await page.goBack();
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
+    await page.goForward();
+    await expectRestored();
+  });
+}
+
+test('a query changed just before a reload does not keep the height of the old results', async ({ page }) => {
+  await page.goto('/search/?q=a');
+  const section = page.locator('#article-search');
+  await expect(page.locator('.pf-result')).toHaveCount(publishedPosts().length);
   await expect(page.locator('.pf-result-link').first()).toBeVisible();
-  await expect(page.locator('.search-topics')).toBeHidden();
-  // The bottom is out of reach until the results are back, so a restore that ignores them falls short.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const left = await scrollSettled(page);
-  expect(left).toBeGreaterThan(0);
-
-  await page.reload();
-  await expect(results).toHaveCount(publishedPosts().length);
-  await expectScroll(page, left);
-  await followInPlace(page, '[data-site-header] a[href="/tags/"]');
-  await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
-  await page.goBack();
-  await expect(results).toHaveCount(publishedPosts().length);
-  await expectScroll(page, left);
-  await page.goBack();
-  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
-  await page.goForward();
-  await expect(results).toHaveCount(publishedPosts().length);
-  await expectScroll(page, left);
-
-  // A new query lets go of the old results' height.
-  await page.locator('pagefind-input input').fill('');
-  await expect(page.locator('#article-search')).not.toHaveAttribute('style', /min-height: \d/);
+  const field = page.locator('pagefind-input input');
+  // Reload in the same task, before Pagefind has searched for the new words.
+  await Promise.all([
+    page.waitForEvent('load'),
+    field.evaluate((input: HTMLInputElement) => {
+      input.value = 'cryptocurrency';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      location.reload();
+    }),
+  ]);
+  await expect(field).toHaveValue('cryptocurrency');
+  await expect(page.locator('.pf-result-link').first()).toBeVisible();
+  const height = await section.evaluate((element) => {
+    const current = element.getBoundingClientRect().height;
+    element.style.minHeight = '';
+    return { current, natural: element.getBoundingClientRect().height };
+  });
+  expect(height.current).toBeCloseTo(height.natural, 0);
 });
 
 test('a tag page shows its own tag first on every article', async ({ page }) => {
