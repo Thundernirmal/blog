@@ -24,8 +24,10 @@ const blog = defineCollection({
       if (data.slug === undefined && !KEBAB_CASE.test(slug)) {
         throw new Error(`src/content/blog/${entry}: “${slug}” cannot be its address. Rename it or add a slug: ${KEBAB_CASE_RULE}.`);
       }
+      // While writing, a file may have changed its slug and freed the old one.
+      for (const [taken, file] of files) if (file === entry) files.delete(taken);
       const other = files.get(slug);
-      if (other && other !== entry && existsSync(new URL(other, base))) {
+      if (other && existsSync(new URL(other, base))) {
         throw new Error(`src/content/blog/${other} and src/content/blog/${entry} have the same slug, “${slug}”. Change one of them.`);
       }
       files.set(slug, entry);
