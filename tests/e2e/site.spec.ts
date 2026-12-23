@@ -183,7 +183,7 @@ test('the header rule appears once the page scrolls under it', async ({ page }) 
 
 test('SEO metadata keeps utility and thin archive pages out of search', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle("Nirmal's Notes — Linux, Software & Hardware");
+  await expect(page).toHaveTitle('Nirmal’s Notes — Linux, Software & Hardware');
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
   await page.goto('/search/');
@@ -655,7 +655,7 @@ test('the desktop table of contents does not scroll horizontally', async ({ page
 test('the home shelf shows the newest articles, each linked under its own title', async ({ page }) => {
   await page.goto('/');
   // The hero ends in the portfolio's mauve period, hidden from the heading's accessible name.
-  await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes", exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nirmal’s Notes', exact: true })).toBeVisible();
   await expect(page.locator('#home-page-header h1 [aria-hidden="true"]')).toHaveText('.');
   const posts = publishedPosts();
   const newest = posts.slice(0, SHELF_SIZE);
@@ -1091,7 +1091,7 @@ test('the header brand is the portfolio-style "~/notes" path, and a mauve chevro
   await page.goto('/tags/');
   const header = page.locator('[data-site-header]');
   if ((page.viewportSize()?.width ?? 0) >= 640) {
-    const brand = header.getByRole('link', { name: "Nirmal's Notes, home", exact: true });
+    const brand = header.getByRole('link', { name: 'Nirmal’s Notes, home', exact: true });
     await expect(brand).toBeVisible();
     await expect(brand).toHaveText('~/notes');
     await expect(brand.locator('.text-primary')).toHaveText('~/');

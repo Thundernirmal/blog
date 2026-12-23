@@ -386,7 +386,7 @@ test('keyboard focus walks the header in order with the shared mauve ring', asyn
 
   const expected = phone
     ? ['Home', 'Blog', 'Tags', 'About', 'Search articles']
-    : ["Nirmal's Notes, home", 'Blog', 'Tags', 'About', 'Search articles', 'GitHub (opens in a new tab)'];
+    : ['Nirmal’s Notes, home', 'Blog', 'Tags', 'About', 'Search articles', 'GitHub (opens in a new tab)'];
   const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ring').trim());
   expect(ring).not.toBe('');
   for (const name of expected) {

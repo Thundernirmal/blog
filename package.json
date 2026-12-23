@@ -22,6 +22,7 @@
     "import:medium": "node scripts/import-medium.mjs",
     "check:external-links": "node scripts/check-external-links.mjs",
     "test:e2e": "playwright test",
+    "test:fixture": "node scripts/build-fixture.mjs",
     "test": "npm run check && npm run build && npm run test:e2e",
     "test:lighthouse": "node scripts/lighthouse.mjs"
   },
