@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { buttonVariants } from '../../src/components/ui/button';
 import { MIN_INDEXABLE_TAG_POSTS, POSTS_PER_PAGE } from '../../src/config';
+import { countLabel } from '../../src/lib/home';
 import { publishedPosts, SHELF_SIZE, tagCounts } from './posts';
 import { expectScroll, followInPlace, scrollSettled } from './scroll';
 
@@ -668,8 +669,15 @@ test('the home shelf shows the newest articles, each linked under its own title'
     const name = `${title} ${date} · `.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     await expect(note).toHaveAccessibleName(new RegExp(`^${name}\\d+ min read$`));
   }
-  await expect(page.getByRole('link', { name: 'Read the latest' })).toHaveAttribute('href', newest[0]!.path);
-  await expect(page.getByRole('link', { name: `All ${posts.length} articles` })).toHaveAttribute('href', '/blog/');
+  // Which of the two shows depends on the newest note's age when the site was built.
+  const browse = page.getByRole('link', { name: 'Browse the notes', exact: true });
+  if (await browse.count() > 0) {
+    await expect(browse).toHaveAttribute('href', '/blog/');
+    await expect(page.locator('.home-offer')).toContainText(/Notes from \d{4}/);
+  } else {
+    await expect(page.getByRole('link', { name: `Read the latest: ${newest[0]!.title}`, exact: true })).toHaveAttribute('href', newest[0]!.path);
+    await expect(page.getByRole('link', { name: countLabel(posts.length, 'article'), exact: true })).toHaveAttribute('href', '/blog/');
+  }
 });
 
 test('pointing at or tabbing to a spine opens that book and closes the others', async ({ page }) => {
@@ -740,11 +748,11 @@ test('phones stack the shelf into a pile with one photograph at most', async ({ 
 
 test('the home page lists what each note covers, with links that reach a heading that exists', async ({ page, request }) => {
   await page.goto('/');
-  const notes = page.locator('.inside dl > div');
+  const notes = page.locator('.inside-notes > div');
   test.skip(await notes.count() === 0, 'No article has sections');
   const paths = new Map(publishedPosts().map(({ title, path }) => [title, path]));
   for (const note of await notes.all()) {
-    const title = note.locator('dt a');
+    const title = note.getByRole('heading', { level: 3 }).getByRole('link');
     const path = paths.get((await title.textContent())!)!;
     await expect(title).toHaveAttribute('href', path);
     const html = await (await request.get(path)).text();
@@ -763,7 +771,7 @@ test('the home page lists what each note covers, with links that reach a heading
       expect(html, href).toContain(`id="${href.split('#')[1]}"`);
     }
   }
-  for (const link of await page.locator('.inside dl a').all()) {
+  for (const link of await page.locator('.inside-notes a').all()) {
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
@@ -791,7 +799,7 @@ test('pointing at or tabbing to a section shows a look inside it, and nothing mo
     expect(Math.abs(width - size.width) + Math.abs(height - size.height)).toBeLessThan(1);
   }
   // Focus wins, even though reaching it scrolls other sections under the resting pointer.
-  await page.locator('.inside dt a').first().focus();
+  await page.locator('.inside h3 a').first().focus();
   await page.keyboard.press('Tab');
   await expect(links.first()).toBeFocused();
   await page.waitForTimeout(300);

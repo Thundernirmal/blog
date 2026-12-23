@@ -10,6 +10,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { SITE } from '@/config';
 import { formatDate } from '@/lib/dates';
 import { getFeaturedTags, getPostReadingTime, getPostSlug, getPostUrl, getPublishedPosts, getTagCounts } from '@/lib/content';
+import { countLabel, getArchiveLine } from '@/lib/home';
+import { countWords } from '@/lib/reading-time';
 import { getNoteSections } from '@/lib/sections';
 import '@/styles/home.css';
 
@@ -17,11 +19,12 @@ const posts = await getPublishedPosts();
 const topics = getFeaturedTags(posts, 8);
 const tagCount = getTagCounts(posts).length;
 const latest = posts[0];
+// Set once the newest note is over a year old: then it isn't news, and the button opens the whole list.
+const archiveLine = getArchiveLine(posts.map(({ data }) => data), new Date());
 
 // The shelf: the newest notes as books, each spine as tall as its note is long.
-const words = (body = '') => body.split(/\s+/).length;
 const shelf = posts.slice(0, 4);
-const longest = Math.max(...shelf.map((post) => words(post.body)));
+const longest = Math.max(...shelf.map((post) => countWords(post.body)));
 
 // What each of them covers: its own sections, linked straight to the heading.
 // A long note shows its first six and a link to the rest. One over is shown too, as "1 more" takes the same room.
@@ -57,10 +60,17 @@ const structuredData = {
     <div class="home-offer">
       <h1 class="display">{SITE.name}<span class="text-primary" aria-hidden="true">.</span></h1>
       <p>{SITE.description}</p>
+      {archiveLine && <p>{archiveLine}</p>}
       {latest && (
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <a class={buttonVariants()} href={getPostUrl(latest)}>Read the latest</a>
-          <TextLink href="/blog/">All {posts.length} articles</TextLink>
+          {archiveLine ? (
+            <a class={buttonVariants()} href="/blog/">Browse the notes</a>
+          ) : (
+            <>
+              <a class={buttonVariants()} href={getPostUrl(latest)}>Read the latest<span class="sr-only">: {latest.data.title}</span></a>
+              <TextLink href="/blog/">{countLabel(posts.length, 'article')}</TextLink>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -68,24 +78,26 @@ const structuredData = {
     {latest ? (
       <ol class="shelf" aria-label="Latest articles" style={`--count: ${shelf.length}`}>
         {shelf.map((post, index) => (
-          <li data-tone={post.data.tone} style={`--length: ${(words(post.body) / longest).toFixed(2)}`}>
+          <li data-tone={post.data.tone} style={`--length: ${(countWords(post.body) / longest).toFixed(2)}`}>
             <a class="shelf-note" href={getPostUrl(post)} data-note={getPostSlug(post)}>
-              <span class="shelf-cover">
-                {post.data.heroImage && (
-                  <span class="shelf-photo">
-                    <NotePhoto image={post.data.heroImage} widths={[480, 640, 960]} sizes="(min-width: 60rem) 34rem, 100vw" priority={index === 0} />
+              <span class="shelf-book">
+                <span class="shelf-cover">
+                  {post.data.heroImage && (
+                    <span class="shelf-photo">
+                      <NotePhoto image={post.data.heroImage} widths={[480, 640, 960]} sizes="(min-width: 60rem) 34rem, 100vw" priority={index === 0} />
+                    </span>
+                  )}
+                  <span class="shelf-plate">
+                    <span class="shelf-title display" data-note-title={getPostSlug(post)}>{post.data.title}</span>
+                    <span class="shelf-meta">{formatDate(post.data.publishedAt)} · {getPostReadingTime(post)} min read</span>
+                    {!post.data.heroImage && <span class="shelf-text">{post.data.description}</span>}
                   </span>
-                )}
-                <span class="shelf-plate">
-                  <span class="shelf-title display" data-note-title={getPostSlug(post)}>{post.data.title}</span>
-                  <span class="shelf-meta">{formatDate(post.data.publishedAt)} · {getPostReadingTime(post)} min read</span>
-                  {!post.data.heroImage && <span class="shelf-text">{post.data.description}</span>}
                 </span>
-              </span>
-              {/* The same title again, set along the spine, so assistive technology skips it. */}
-              <span class="shelf-spine" aria-hidden="true">
-                <span class="shelf-spine-title">{post.data.title}</span>
-                <span>{post.data.publishedAt.getUTCFullYear()}</span>
+                {/* The same title again, set along the spine, so assistive technology skips it. */}
+                <span class="shelf-spine" aria-hidden="true">
+                  <span class="shelf-spine-title">{post.data.title}</span>
+                  <span>{post.data.publishedAt.getUTCFullYear()}</span>
+                </span>
               </span>
             </a>
           </li>
@@ -106,17 +118,20 @@ const structuredData = {
       <h2 id="home-inside" class="section-title">Inside the notes</h2>
       {/* Laid out like Shell's list of commands: names on the left, and a look at the one pointed at. */}
       <div class="inside" data-inside>
-        <dl>
+        <div class="inside-notes">
           {contents.map(({ post, sections, more }) => (
             <div data-tone={post.data.tone}>
-              <dt><a href={getPostUrl(post)}>{post.data.title}</a></dt>
-              {sections.map(({ name, url }) => <dd><a href={url} data-section>{name}</a></dd>)}
-              {more > 0 && <dd class="inside-more"><a href={getPostUrl(post)}>{more} more<span class="sr-only"> sections in {post.data.title}</span></a></dd>}
+              <h3><a href={getPostUrl(post)}>{post.data.title}</a></h3>
+              <ul>
+                {sections.map(({ name, url }) => <li><a href={url} data-section>{name}</a></li>)}
+                {more > 0 && <li class="inside-more"><a href={getPostUrl(post)}>{more} more<span class="sr-only"> sections in {post.data.title}</span></a></li>}
+              </ul>
             </div>
           ))}
-        </dl>
+        </div>
         {/* One look per section, in the order of the links and all in one place, so the panel is always as
-            tall as the longest. It repeats the article, so assistive technology skips it. */}
+            tall as the longest. A click on it follows its section's link. It repeats the article, so assistive
+            technology skips it. */}
         <div class="inside-look" aria-hidden="true">
           {sections.map(({ name, opening, picture, tone, url }) => (
             <div data-tone={tone} data-look data-shown={url === firstShown.url ? '' : undefined}>
@@ -134,7 +149,7 @@ const structuredData = {
     <section class="home-section" aria-labelledby="home-topics">
       <div class="home-head">
         <h2 id="home-topics" class="section-title">Browse by topic</h2>
-        <TextLink href="/tags/">All {tagCount} tags</TextLink>
+        <TextLink href="/tags/">{countLabel(tagCount, 'tag')}</TextLink>
       </div>
       <TagList tags={topics} />
     </section>
@@ -143,7 +158,8 @@ const structuredData = {
   {/* The sister sites end on a full-colour section. A feed address needs only a strip of it. */}
   <section class="home-feed tone-ground full-bleed" aria-labelledby="home-feed">
     <h2 id="home-feed">RSS feed</h2>
-    <a class="home-feed-address" href="/rss.xml"><span class="sr-only">RSS feed: </span><span data-feed-url>{feedUrl}</span></a>
+    <p>Paste this address into your feed reader.</p>
+    <a class="home-feed-address" href="/rss.xml" data-astro-reload><span class="sr-only">RSS feed: </span><span data-feed-url>{feedUrl}</span></a>
     <button type="button" class="home-feed-copy" data-feed-copy={feedUrl}>
       <span class="home-feed-icon"><CopyIcon size={16} strokeWidth={2} aria-hidden="true" /><CheckIcon size={16} strokeWidth={2} aria-hidden="true" /></span><span data-feed-label>Copy</span><span class="sr-only"> feed address</span>
     </button>
@@ -154,26 +170,51 @@ const structuredData = {
 
 <script>
   // The panel beside "Inside the notes" shows the section last pointed at or focused.
+  const POINTING = 100;
   let pointer = { x: -9, y: -9 };
-  const showSection = (event: Event) => {
-    const { target } = event;
-    if (event instanceof PointerEvent) {
-      // Tabbing can scroll the list under a resting pointer; the section in focus then keeps the panel.
-      // Firefox rounds the position of a resting pointer differently from one time to the next.
-      const rested = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 1.5;
-      pointer = { x: event.clientX, y: event.clientY };
-      if (rested && document.activeElement?.matches('[data-section]:focus-visible')) return;
-    }
-    const link = target instanceof Element ? target.closest('[data-section]') : null;
-    const inside = link?.closest<HTMLElement>('[data-inside]');
-    if (!link || !inside) return;
+  let pending = 0;
+  let last = { x: 0, y: 0 };
+  const showSection = (link: Element) => {
+    const inside = link.closest<HTMLElement>('[data-inside]');
+    if (!inside) return;
     // The other pictures load once someone starts looking.
     inside.dataset.inside = 'used';
     const index = [...inside.querySelectorAll('[data-section]')].indexOf(link);
     inside.querySelectorAll('[data-look]').forEach((look, place) => look.toggleAttribute('data-shown', place === index));
   };
-  document.addEventListener('pointerover', showSection);
-  document.addEventListener('focusin', showSection);
+  const getSection = ({ target }: Event) => target instanceof Element ? target.closest('[data-section]') : null;
+  // The pointer has to stay for a moment, so links crossed on the way to the panel don't change it.
+  const wait = (link: Element | null) => {
+    clearTimeout(pending);
+    pending = link ? window.setTimeout(() => { pending = 0; showSection(link); }, POINTING) : 0;
+  };
+  document.addEventListener('pointerover', (event) => {
+    // Tabbing can scroll the list under a resting pointer; the section in focus then keeps the panel.
+    // Firefox rounds the position of a resting pointer differently from one time to the next.
+    const rested = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 1.5;
+    pointer = { x: event.clientX, y: event.clientY };
+    if (rested && document.activeElement?.matches('[data-section]:focus-visible')) return;
+    wait(getSection(event));
+  });
+  document.addEventListener('pointermove', (event) => {
+    // Still on its way across to the panel.
+    if (pending && event.clientX - last.x > Math.abs(event.clientY - last.y)) wait(getSection(event));
+    last = { x: event.clientX, y: event.clientY };
+  });
+  document.addEventListener('focusin', (event) => {
+    const link = getSection(event);
+    if (!link) return;
+    wait(null);
+    showSection(link);
+  });
+  // The panel looks like something to open, so a click on it follows the link it belongs to.
+  document.addEventListener('click', (event) => {
+    const look = event.target instanceof Element ? event.target.closest('[data-look]') : null;
+    const inside = look?.closest('[data-inside]');
+    if (!look || !inside || getSelection()?.toString()) return;
+    const index = [...inside.querySelectorAll('[data-look]')].indexOf(look);
+    inside.querySelectorAll('[data-section]')[index]?.dispatchEvent(new MouseEvent('click', event));
+  });
 
   // Copies the feed address. Where the clipboard refuses, the address is selected to copy by hand.
   let reset = 0;
