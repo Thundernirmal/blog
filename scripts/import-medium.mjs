@@ -110,7 +110,8 @@ function normalizeHeadings(document, title) {
   if (firstHeading && normalizeText(firstHeading.textContent).toLowerCase() === normalizeText(title).toLowerCase()) {
     firstHeading.remove();
   }
-  for (const [from, to] of [['h4', 'h3'], ['h3', 'h2']]) {
+  // h3 first: the other way round, an h4 made into an h3 would then become an h2 as well.
+  for (const [from, to] of [['h3', 'h2'], ['h4', 'h3']]) {
     for (const heading of Array.from(document.querySelectorAll(from))) {
       heading.replaceWith(elementWith(document, to, heading.innerHTML));
     }
@@ -134,7 +135,7 @@ function combineAdjacentCodeBlocks(document) {
 
 async function downloadFigure(sourceUrl, directory, index) {
   const response = await fetch(sourceUrl, {
-    headers: { 'User-Agent': 'NirmalsNotesMediumImporter/1.0' },
+    headers: { 'User-Agent': 'medium-importer/1.0' },
     redirect: 'follow',
   });
   if (!response.ok) throw new Error(`Image download failed (${response.status}): ${sourceUrl}`);
@@ -249,7 +250,8 @@ async function convertArticle(item, report, existingMediumPosts) {
   }
 
   let markdown = turndown.turndown(document.querySelector('main').innerHTML).trim();
-  for (const figure of figures) markdown = markdown.replace(figure.token, figure.markdown);
+  // A function, because "$&" and the like in a plain replacement string have a special meaning.
+  for (const figure of figures) markdown = markdown.replace(figure.token, () => figure.markdown);
   markdown = markdown
     .replace(/\n{3,}/g, '\n\n')
     .replace(/\u00a0/g, ' ')
@@ -290,9 +292,9 @@ async function convertArticle(item, report, existingMediumPosts) {
   });
 }
 
-async function main() {
+export async function main() {
   const response = await fetch(FEED_URL, {
-    headers: { 'User-Agent': 'NirmalsNotesMediumImporter/1.0' },
+    headers: { 'User-Agent': 'medium-importer/1.0' },
     redirect: 'follow',
   });
   if (!response.ok) throw new Error(`Medium feed request failed: ${response.status}`);
@@ -331,7 +333,7 @@ async function main() {
   console.log(`Report: ${path.relative(process.cwd(), REPORT_PATH)}`);
 }
 
-main().catch((error) => {
+if (import.meta.main) main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
