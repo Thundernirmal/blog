@@ -1,5 +1,5 @@
 ---
-import { ArrowUpIcon } from 'lucide-react';
+import { ArrowUpIcon, ArrowUpRightIcon } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { SITE } from '@/config';
 
@@ -16,10 +16,10 @@ const showBackToTop = !Astro.url.pathname.startsWith('/404');
         left alone on a row. Phones drop the dots for spacing, so no line starts with a stray "·";
         enlarged text can still wrap inside a group. */}
     <p class="flex flex-wrap items-center gap-x-4 sm:gap-x-2">
-      <span class="inline-flex items-center gap-x-2"><span>© <span data-footer-year>{year}</span></span> <a class="footer-link" href={SITE.authorUrl}>{SITE.author}</a></span>
+      <span class="inline-flex items-center gap-x-2"><span>© <span data-footer-year>{year}</span></span> <a class="footer-link" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer"><span>{SITE.author}<span class="sr-only"> (opens in a new tab)</span></span><ArrowUpRightIcon className="external-icon" size={14} strokeWidth={2} aria-hidden="true" /></a></span>
       <span class="inline-flex flex-wrap items-center gap-x-4 sm:gap-x-2">
-        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl}>Source</a>
-        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl}>Medium</a>
+        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.githubUrl} target="_blank" rel="noopener noreferrer"><span>Source<span class="sr-only"> (opens in a new tab)</span></span><ArrowUpRightIcon className="external-icon" size={14} strokeWidth={2} aria-hidden="true" /></a>
+        <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href={SITE.mediumUrl} target="_blank" rel="noopener noreferrer"><span>Medium<span class="sr-only"> (opens in a new tab)</span></span><ArrowUpRightIcon className="external-icon" size={14} strokeWidth={2} aria-hidden="true" /></a>
         {/* The browser opens the feed, so one that downloads it is not left "Loading". */}
         <span class="hidden sm:inline" aria-hidden="true">·</span><a class="footer-link" href="/rss.xml" data-astro-reload>RSS</a>
       </span>

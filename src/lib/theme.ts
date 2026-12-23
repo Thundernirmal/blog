@@ -47,6 +47,7 @@ function snapshotSize(): { width: number; height: number } {
 }
 
 let activeTransition: ViewTransition | undefined;
+let pageTransition: ViewTransition | undefined;
 let requestedTheme: Theme | undefined;
 
 /** Swaps the theme with nirmalkatariya.com's circular reveal, centred on the toggle. */
@@ -128,7 +129,12 @@ export function initTheme(): void {
   applyTheme(currentTheme());
 
   // ClientRouter copies the incoming page's <html> attributes, which carry no theme.
-  document.addEventListener('astro:before-swap', (event) => applyTheme(currentTheme(), event.newDocument));
+  document.addEventListener('astro:before-swap', (event) => {
+    pageTransition = event.viewTransition;
+    // Skipping a transition rejects this promise, which the browser would report as an error.
+    pageTransition.ready?.catch(() => {});
+    applyTheme(requestedTheme ?? currentTheme(), event.newDocument);
+  });
 
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const systemTheme = () => (systemDark.matches ? 'mocha' : 'latte');
@@ -141,8 +147,27 @@ export function initTheme(): void {
     if (event.key === 'theme' || event.key === null) setTheme(storedTheme() ?? systemTheme(), null, false);
   });
 
+  // While a view transition runs, for a page or a theme, its snapshots cover the page and <html> gets every
+  // click. As on the shell site, pressing the button ends the transition and the click goes on to whatever
+  // is under the pointer. The snapshots can outlast that by a moment, so then it waits for the end.
+  const root = document.documentElement;
+  const transitions = () => [activeTransition, pageTransition];
+  document.addEventListener('pointerdown', ({ target }) => {
+    if (target === root) transitions().forEach((transition) => transition?.skipTransition());
+  });
+
   // Delegated so the toggle in each swapped-in header works without rebinding.
   document.addEventListener('click', (event) => {
+    if (event.target === root && event.isTrusted) {
+      const send = () => {
+        const element = document.elementFromPoint(event.clientX, event.clientY);
+        if (element === root) return false;
+        element?.dispatchEvent(new MouseEvent('click', event));
+        return true;
+      };
+      if (!send()) void Promise.allSettled(transitions().map((transition) => transition?.finished)).then(send);
+      return;
+    }
     const toggle = event.target instanceof Element ? event.target.closest('[data-theme-toggle]') : null;
     if (!toggle) return;
     haptic('toggle');

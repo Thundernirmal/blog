@@ -11,6 +11,27 @@
    detection would also read scripts, reports and docs. */
 @source "../**/*.{astro,ts,tsx}";
 
+/* Arial with the metrics of Instrument Sans, so little moves when the web font arrives. Shell has the same
+   faces. Normal text is 2.3% wider than Arial, and the condensed display titles are narrower: 93% keeps the
+   home page's name on one line at every phone width. The font's own ascent (0.97em) and descent (0.25em)
+   are divided by size-adjust. */
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 102.3%;
+  ascent-override: 94.8%;
+  descent-override: 24.4%;
+}
+
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-stretch: 92%;
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 93%;
+  ascent-override: 104.3%;
+  descent-override: 26.9%;
+}
+
 /* Same theme switch as nirmalkatariya.com: data-theme="latte" | "mocha" on <html>,
    set before first paint by the inline script in BaseLayout.astro. */
 @custom-variant dark (&:where([data-theme="mocha"], [data-theme="mocha"] *));
@@ -195,7 +216,7 @@
 
 :root {
   /* Same families as nirmalkatariya.com: one sans for display and body, plus the mono. */
-  --font-display: "Instrument Sans Variable", "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: "Instrument Sans Variable", "Instrument Sans", "Instrument Sans Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-body: var(--font-display);
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
@@ -373,6 +394,14 @@
     @apply w-full max-w-[80rem];
   }
 
+  /* Typography roles shared with nirmalkatariya.com. The classes below set their own line height and spacing over it. */
+  .display {
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+    font-stretch: 92%;
+  }
+
   /* Page titles share the sister sites' compact scale: 34px on a phone to 68px on a desktop. The vw term
      keeps long names inside a 320px phone at 200% text. */
   .page-title {
@@ -408,6 +437,12 @@
     transition: border-color 0.3s ease;
   }
 
+  /* The sticky header is always in view, but scroll-padding-top counts its place as hidden: without this,
+     each of its controls that takes focus scrolls the page. */
+  .site-header :is(a, button) {
+    scroll-margin-top: calc(-1 * (var(--site-header-height, 5rem) + 1rem));
+  }
+
   /* Pending navigation, as on the sister shell site: src/lib/navigation-status.ts marks the header while
      a page loads and a mauve line runs along its bottom edge, over the reading progress. With reduced
      motion it stays a static full-width line. */
@@ -436,14 +471,6 @@
   /* As on nirmalkatariya.com, the header rule appears once the page scrolls under it. */
   .site-header:not([data-scrolled]) {
     border-bottom-color: transparent;
-  }
-
-  /* Typography roles shared with nirmalkatariya.com. */
-  .display {
-    font-weight: 500;
-    letter-spacing: -0.035em;
-    line-height: 0.95;
-    font-stretch: 92%;
   }
 
   /* The portfolio's brand is a mono path, "~/nirmal", with a mauve "~/"; this site's is "~/notes". */
@@ -1130,7 +1157,7 @@
 
   /* Footer links stay quiet like the portfolio's, but keep an underline so they read as links. */
   .footer-link {
-    @apply inline-flex min-h-11 items-center text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring sm:min-h-6;
+    @apply inline-flex min-h-11 items-center gap-1 text-muted-foreground underline decoration-current/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring sm:min-h-6;
   }
 
   /* The portfolio's "$ Back to top": a quiet mono link whose arrow lifts on hover. */
@@ -1313,7 +1340,7 @@
     --pf-skeleton-shine: var(--accent);
     --pf-hover: color-mix(in srgb, var(--primary) 8%, var(--card));
     --pf-mark: var(--primary);
-    --pf-outline-focus: color-mix(in srgb, var(--ring) 55%, transparent);
+    --pf-outline-focus: var(--ring);
     --pf-outline-width: 3px;
     --pf-shadow-sm: 0 0 0 1px color-mix(in srgb, var(--primary) 38%, transparent);
     --pf-error-bg: color-mix(in srgb, var(--destructive) 10%, var(--card));

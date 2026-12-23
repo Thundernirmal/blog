@@ -361,15 +361,11 @@ test('internal links use Astro client-side routing', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Blog', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect.poll(() => page.evaluate(() => (window as Window & { clientRouterMarker?: boolean }).clientRouterMarker)).toBe(true);
 
-  // Clicks are ignored while the previous navigation's view transition is still running (in WebKit its
-  // overlay takes them), so wait for Astro to mark it finished, then retry until one lands. A retry
-  // clicks only while no navigation is under way, so a slow one is never restarted.
-  await expect(page.locator('html')).not.toHaveAttribute('data-astro-transition', /.*/, { timeout: 15_000 });
-  await expect(async () => {
-    const navigating = await page.evaluate(() => document.documentElement.hasAttribute('data-astro-transition'));
-    if (!navigating) await page.locator('.post-row-title a').first().click({ timeout: 2_000 });
-    await expect(page).toHaveURL(/\/blog\/[^/]+\/$/, { timeout: 3_000 });
-  }).toPass({ timeout: 25_000 });
+  // Straight away, while the previous navigation's view transition may still cover the page. Playwright's own
+  // click would wait for the overlay to go, so this one goes to the place on the screen.
+  const title = (await page.locator('.post-row-title a').first().boundingBox())!;
+  await page.mouse.click(title.x + 10, title.y + title.height / 2);
+  await expect(page).toHaveURL(/\/blog\/[^/]+\/$/);
   await expect(page.locator('article h1')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as Window & { clientRouterMarker?: boolean }).clientRouterMarker)).toBe(true);
 });

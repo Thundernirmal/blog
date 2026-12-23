@@ -753,14 +753,14 @@ test('the footer keeps its credit together and Source, Medium and RSS on one row
         expect(linkBox.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(43.99);
         return Math.round(linkBox.y + linkBox.height / 2);
       };
-      const [source, medium, rss] = [await centre('Source'), await centre('Medium'), await centre('RSS')];
+      const [source, medium, rss] = [await centre('Source (opens in a new tab)'), await centre('Medium (opens in a new tab)'), await centre('RSS')];
       expect(new Set([source, medium, rss]).size, `${route} at ${width}px: Source, Medium and RSS share a row`).toBe(1);
       const credit = await footer.locator('p').first().locator('> span').first().evaluate((node) => {
         const tops = [...node.getClientRects()].map((rect) => Math.round(rect.top));
         return new Set(tops).size;
       });
       expect(credit, `${route} at ${width}px: the credit stays on one line`).toBe(1);
-      await centre('Nirmal Katariya');
+      await centre('Nirmal Katariya (opens in a new tab)');
     }
   }
 });
