@@ -215,5 +215,7 @@ const tags = getTagCounts(await getPublishedPosts()).map(({ tag }) => tag);
       if (event.target instanceof Element && event.target.matches('pagefind-input input')) void knownWords();
     });
     document.addEventListener('astro:page-load', setupSearch);
+    // On a second try after a failed load, that event has already been.
+    if (document.querySelector('[data-focus-search]')) setupSearch();
   </script>
 </BaseLayout>

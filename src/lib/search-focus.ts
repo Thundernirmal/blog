@@ -1,6 +1,6 @@
 import { navigate } from 'astro:transitions/client';
 import { isKeyboardClick } from '@/lib/focus-return';
-import { isSearchFailure } from '@/lib/navigation-status';
+import { SEARCH_FAILED } from '@/lib/navigation-status';
 
 /**
  * Opens Search ready to type in: from Ctrl/Cmd+K, and from the Search link by mouse or keyboard. A tap
@@ -98,9 +98,7 @@ export function initSearchFocus(): void {
     // An error page came instead.
     if (!search) typed = undefined;
   });
-  window.addEventListener('error', (event) => {
-    if (isSearchFailure(event)) typed = undefined;
-  }, { capture: true });
+  document.addEventListener(SEARCH_FAILED, () => (typed = undefined));
 
   // Pagefind can replace the field while it loads, so find the one that got focus.
   document.addEventListener('focusin', (event) => {

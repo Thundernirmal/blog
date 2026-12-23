@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectScroll, scrollSettled } from './scroll';
 
 // Header and navigation: typing straight into Search, focus on Back, the feed, other tabs, the footer year.
@@ -124,6 +124,38 @@ test('when the search script fails, the page says so and has its keys back, even
   await expect(status(page)).toHaveText("Couldn't load search. Try again.");
   expect(await keysReachPage(page)).toBe(true);
 });
+
+for (const [problem, answer] of [
+  ['is missing', (route: Route) => route.abort()],
+  ['throws', (route: Route) => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("broken")' })],
+] as const) {
+  test(`a search script that ${problem} is reported on every try`, async ({ page }) => {
+    await page.goto('/blog/');
+    await page.route(searchScript, answer);
+    const failed = async () => {
+      await expect(status(page)).toHaveText("Couldn't load search. Try again.");
+      expect(await keysReachPage(page)).toBe(true);
+    };
+    await page.keyboard.press('Control+K');
+    await failed();
+    const reopened = page.evaluate(() => new Promise<void>((resolve) =>
+      document.addEventListener('astro:after-swap', () => resolve(), { once: true })));
+    await page.keyboard.press('Control+K');
+    await reopened;
+    await failed();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/blog\/$/);
+    await page.goForward();
+    await failed();
+    // A browser may keep the broken script it was given, but asks again for one that never came. Then Search works.
+    if (problem === 'throws') return;
+    await page.unroute(searchScript);
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('wsl');
+    await expect(searchField(page)).toBeFocused();
+    await expect(searchField(page)).toHaveValue('wsl');
+  });
+}
 
 test('an error page in place of Search gives the keys back', async ({ page }) => {
   await page.goto('/blog/');
