@@ -1,0 +1,33 @@
+name: Links and live site
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: links and live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:external-links
+      # A dead link should not hide a problem with the site. The runner's Chrome does the search.
+      - run: CHROME_PATH="$(command -v google-chrome)" npm run check:live
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: link-report
+          path: link-report/
+          if-no-files-found: ignore
