@@ -48,6 +48,7 @@ If agents are limited, start U1, U2 and U3. They hold the findings that affect p
 |---|---|
 | D1 | Cloudflare Web Analytics stays on (OPS-3). T1 records it in `SPEC.md`; P1 adds a line to About. |
 | D2 | Articles are one-to-one copies of Medium and are not edited. This covers wording, tags, quotations, code samples and layout. See [Left as they are](#left-as-they-are). |
+| D11 | Medium's wording goes back wherever the import changed it. Done on the branch `fix/medium-wording`, which should merge before the packages start. |
 
 **Open.** Work goes ahead on the default.
 
@@ -61,7 +62,6 @@ If agents are limited, start U1, U2 and U3. They hold the findings that affect p
 | D8 | Shelf books move as others open (A11Y-4) | Keep the shelf; add a short delay before a book opens. |
 | D9 | Contents list scrolls away on phones (MOB-4) | Keep the closed one-line list in view under the header. |
 | D10 | Section names such as "F\*\*king Metaverse" on home (CON-20) | Leave them. It is the author's voice, and a matter of taste. |
-| D11 | The blog already differs from Medium in 12 places; see [Differences today](#differences-today). Put Medium's wording back, or leave them? | Leave them. |
 | D12 | Full articles in the RSS feed (OPS-8) | Keep summaries, as `SPEC.md` 12.4 says. |
 
 ### Left as they are
@@ -80,26 +80,14 @@ These findings are about the articles themselves, so D2 closes them without a ch
 
 The age note above each article (CON-4, in U4) is then the only warning a reader gets, so it has to be clear.
 
-### Differences today
+### What still differs from Medium
 
-Compared with the Medium feed on 2026-12-23, titles, tags and body text match, apart from bullets that lost a closing full stop. These differ:
+With `fix/medium-wording` merged, the words of all four articles match the Medium feed of 2026-12-23. The structure does not, on purpose:
 
-| Article | Medium | Blog |
-|---|---|---|
-| WSL | What next ? | What’s Next? |
-| Crypto | Cryptocurrency is decentralized | Cryptocurrency Is Decentralized |
-| Crypto | NFTs the art future | NFTs: The Future of Art |
-| Crypto | F\*\*king metaverse | F\*\*king Metaverse |
-| Crypto | Making people’s life more miserable | Making People’s Lives More Miserable |
-| Storage | Type of storage by hardware | Types of Storage by Hardware |
-| Storage | Type of storage by interface protocol | Types of Storage by Interface Protocol |
-| Storage | What normal computer users need to know ? | What Normal Computer Users Need to Know |
-| Storage | Which storage is best for you ? | Which Storage Is Best for You? |
-| Storage | How do you know which SSD has DRAM ? | How Do You Know Which SSD Has DRAM? |
-| Mobile | ARcore | ARCore |
-| Mobile | There are many useful features that are not available in all the smartphones especially cheap ( Budget Smartphone ) like eSIM, HDR playback, AR Core etc. Let’s talk about 4 of them. | There are many useful features that are not available in all smartphones, especially cheap (budget) smartphones, like eSIM, HDR playback, ARCore, etc. Let’s talk about four of them. |
-
-Heading levels differ as well. Medium sets "Measure App", "Playground AR Stickers" and "Applications" one level below the feature they belong to; the importer made them equal (CON-6). Putting headings back changes the addresses of those sections, so old links to them would open at the top of the article.
+- Heading levels, which the site needs for its outline. Medium sets "Measure App", "Playground AR Stickers" and "Applications" one level below the feature they belong to; the importer made them equal (CON-6).
+- Real lists instead of typed bullets.
+- The title that Medium repeats inside the mobile article is left out.
+- Picture descriptions, which Medium does not have.
 
 ## 4. Rules for every agent
 
@@ -107,7 +95,7 @@ Give each agent this section, its own package, and the F0 contracts.
 
 1. **Start.** Read `AGENTS.md`. Work in your own worktree, on the branch named in your package, created from `main` after PR 0 has merged. Run `npm ci` there. Do not symlink `node_modules` from elsewhere: the Astro build fails with "No cached compile metadata found".
 2. **Reproduce first.** Show that the problem exists before changing anything. If it does not reproduce, report that and stop work on that item.
-3. **Stay in your files.** Edit only what your package lists. **Nobody edits `src/content/blog/`:** `git diff main -- src/content/blog` must be empty. If you need a change elsewhere, put it in your report for the integrator.
+3. **Stay in your files.** Edit only what your package lists. **Nobody edits `src/content/blog/`:** `git diff main...HEAD -- src/content/blog` must be empty. If you need a change elsewhere, put it in your report for the integrator.
 4. **Test on your own port.** Playwright reuses whatever server already answers on its port, so two worktrees on the default port would test each other's build. Always run:
    `PORT=<yours> npx playwright test --workers=2 --output=test-results/<package>`
    Add `PLAYWRIGHT_ALL_BROWSERS=1` where WebKit matters, as for U2 and U4.
@@ -342,7 +330,7 @@ Branch `fix/review-p1-pages`.
 
 The lead does this for PR 1 and PR 2.
 
-1. Create `fix/review-ui` or `fix/review-model` from `main`. Merge the package branches one at a time, with `npm run check` and a build after each. Confirm that `git diff main -- src/content/blog` is empty.
+1. Create `fix/review-ui` or `fix/review-model` from `main`. Merge the package branches one at a time, with `npm run check` and a build after each. Confirm that `git diff main...HEAD -- src/content/blog` is empty.
 2. Apply the requests agents made for files they do not own. For PR 1 this includes `data-astro-reload` on the feed address in `index.astro`.
 3. Update the "Blog UI Notes" in `AGENTS.md`: shelf delay, search correction, sticky contents line, byline, what the arrow means, and that articles are copies of Medium. Leave the shared section alone unless all three sites change.
 4. Run the whole suite in independent parts, side by side:
@@ -371,7 +359,7 @@ All optional:
 
 - [ ] **D3, OPS-1:** in the `main` ruleset, require the checks `check and Lighthouse` and the five `e2e (…)`, and the fixture job once it exists.
 - [ ] **D4:** canonical links on Medium.
-- [ ] **D11:** Medium's wording for the 12 differences.
+- [ ] **D11:** merge `fix/medium-wording`.
 - [ ] **HSTS:** the domain sends `max-age=0`, which switches it off. Consider turning it on in Cloudflare, starting with a short time. It affects the sister sites too.
 
 **No action:** Dependabot and secret scanning (OPS-7), unless the owner wants them: the site has no server or secrets, and `npm audit` is clean. Also a Content-Security-Policy, which gives little on a static site with no logins and would need care for inline scripts and Pagefind. Early Hints named the previous deployment's files for a moment after a deploy, then corrected themselves; those files still loaded.
@@ -385,7 +373,7 @@ All optional:
 | DESK-3 | U3 | | APP-3 | U3 | | CON-3 | left, D2 |
 | DESK-4 | U5 | | APP-4 | M1 | | CON-4 | U4 |
 | DESK-5 | U5 | | APP-5 | M1 | | CON-5 | left, D2 |
-| DESK-6 | U1, M1 | | APP-6 | U4 | | CON-6 | T1; articles D11 |
+| DESK-6 | U1, M1 | | APP-6 | U4 | | CON-6 | T1; articles left, D2 |
 | DESK-7 | U4, U5 | | APP-7 | U4 | | CON-7 | U4 |
 | DESK-8 | U1 | | APP-8 | U5 | | CON-8 | left, D2 |
 | DESK-9 | F0, U2, U4 | | APP-9 | U2 | | CON-9 | left, D2 |
