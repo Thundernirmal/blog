@@ -916,6 +916,30 @@ for (const query of ['?q=a', '?utm_source=email&q=a']) {
   });
 }
 
+test('Back returns to the same place in the results while the article is still loading its scripts', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+  await page.route(/\/_astro\/.*\.js/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue().catch(() => {});
+  });
+  await page.goto('/search/?q=a');
+  const last = page.locator('.pf-result').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.locator('.pf-result-link')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const left = await scrollSettled(page);
+  expect(left).toBeGreaterThan(0);
+  await followInPlace(page, `.pf-result-link[href="${await last.locator('.pf-result-link').getAttribute('href')}"]`);
+  await expect(page.locator('article h1')).toBeAttached();
+  await page.goBack();
+  await expect(page.locator('.pf-result').last().locator('.pf-result-link')).toBeVisible();
+  // The article's own load event comes after Back, once its scripts are in.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.pf-result').last().locator('.pf-result-link')).toBeVisible();
+  await expectScroll(page, left);
+});
+
 test('a query changed just before a reload does not keep the height of the old results', async ({ page }) => {
   await page.goto('/search/?q=a');
   const section = page.locator('#article-search');

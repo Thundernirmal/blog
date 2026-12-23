@@ -12,11 +12,11 @@ export interface CorrectedQuery {
   missing: string[];
 }
 
-/** Words that hold a question together. They are searched for only when there is nothing else. */
+/** Words that hold a question together, and the start of a pasted address. They are searched for only when there is nothing else. */
 const QUESTION_WORDS = new Set((
   'a about an and are as at be between by can could difference do does for from had has have how i in is it its '
   + 'me my of on or should than that the their there these this those to versus vs was we were what whats when '
-  + 'where which who why will with would you your'
+  + 'where which who why will with would you your http https www'
 ).split(' '));
 
 /** A pasted page is not a query. */
@@ -44,9 +44,22 @@ export function wordList(text: string): string[] {
 const stem = (word: string) => (word.endsWith('ss') ? word : word.replace(/^(.{2,}?(.))\2?(?:ations?|ing|ied|ies|ed|es|e|s|y)$/, '$1'))
   .replace(/(.{3})(.)\2$/, '$1$2');
 
-/** Short words that share a stem are often different ones, such as "note" and "not", so they may differ by an "s" only. */
-const isSameWord = (first: string, second: string) => first === `${second}s` || second === `${first}s`
-  || (stem(first) === stem(second) && stem(first).length > 3);
+/** The words a short one may be a form of: "games" and "gaming" of "game", "setting" of "set". */
+const plainForms = (word: string) => {
+  const forms = [word, word.replace(/s$/, '')];
+  const root = word.match(/^(.{2,})(?:ing|ed)$/)?.[1];
+  if (root) {
+    forms.push(`${root}e`);
+    if (/(.)\1$/.test(root)) forms.push(root.slice(0, -1));
+    // "calling" and "buying" keep the whole word.
+    if (root.length > 3 || /[aeiouwxy]$/.test(root)) forms.push(root);
+  }
+  return forms.filter((form) => form.length > 2);
+};
+
+/** Longer words are the same when their stems are. Short ones are often not: "note" is not "not". */
+const isSameWord = (first: string, second: string) => (stem(first) === stem(second) && stem(first).length > 3)
+  || plainForms(first).some((form) => plainForms(second).includes(form));
 
 const sortLetters = (word: string) => [...word].sort().join('');
 
@@ -96,6 +109,7 @@ function closest(word: string, known: string[]): string | undefined {
 export function correctQuery(typed: string, known: string[]): CorrectedQuery {
   const all = new Map(splitTerms(typed).map((word) => [normalise(word), word]));
   const asked = [...all].filter(([word]) => !QUESTION_WORDS.has(word));
+  const lastTerm = splitTerms(typed).at(-1);
   const words = new Set<string>();
   const missing: string[] = [];
   let corrected = false;
@@ -107,10 +121,13 @@ export function correctQuery(typed: string, known: string[]): CorrectedQuery {
       continue;
     }
     const sameWord = known.find((candidate) => isSameWord(candidate, word));
-    // "hard-drive" is written "hard drive" here. Each part has to be a word of its own.
+    // "hard-drive" is written "hard drive" here. Each part has to be a word of its own, or the start of one
+    // where someone is still typing.
     const parts = /[+#]$/.test(word) ? [] : splitWords(original).map(normalise);
-    if (!sameWord && parts.length > 1 && parts.every((part) => (part.length > 1 || /\p{N}/u.test(part))
-      && known.some((candidate) => candidate === part || isSameWord(candidate, part)))) {
+    if (!sameWord && parts.length > 1 && parts.every((part, index) => {
+      if (index === parts.length - 1 && original === lastTerm) return known.some((candidate) => candidate.startsWith(part));
+      return (part.length > 1 || /\p{N}/u.test(part)) && known.some((candidate) => isSameWord(candidate, part));
+    })) {
       for (const part of parts) words.add(part);
       continue;
     }

@@ -133,9 +133,14 @@ const tags = getTagCounts(await getPublishedPosts()).map(({ tag }) => tag);
       return row;
     };
 
+    let ready: Element | null = null;
     const setupSearch = () => {
       const field = document.querySelector<HTMLInputElement>('pagefind-input input');
-      if (!field) return;
+      const box = field?.closest('pagefind-input');
+      // Back, pressed while an article's scripts still load, brings `astro:page-load` twice. Searching again
+      // would empty the rows and lose the reader's place.
+      if (!field || !box || box === ready) return;
+      ready = box;
 
       document.querySelector<PagefindResults>('pagefind-results')!.resultTemplate = showResult;
       field.name = 'q';

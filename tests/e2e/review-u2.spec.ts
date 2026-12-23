@@ -276,6 +276,16 @@ test('query correction keeps to the words it knows', () => {
   expect(correctQuery('e-sim', terms).words).toEqual(['esim']);
   expect(correctQuery('embedded-sim', terms).words).toEqual(['embeddedsim']);
   expect(correctQuery('hard-drive', terms).words).toEqual(['hard', 'drive']);
+  // Results stay while the last part is being typed.
+  expect(correctQuery('hard-dr', terms).words).toEqual(['hard', 'dr']);
+  expect(correctQuery('hard-dr disks', terms).missing).toEqual(['hard-dr', 'disks']);
+  // Other forms of a short word.
+  for (const [typed, found] of [['gaming', 'game'], ['selling', 'sells'], ['calling', 'call'], ['setting', 'set'], ['used', 'use'], ['ssds', 'ssd'], ['give', 'giving']] as const) {
+    expect(correctQuery(typed, [found]).words, typed).toEqual([found]);
+  }
+  for (const [typed, other] of [['busy', 'bus'], ['noting', 'not'], ['bring', 'bree'], ['string', 'stir']] as const) {
+    expect(correctQuery(typed, [other]).words, typed).toEqual([]);
+  }
   // Short words with the same beginning are not: "note" is not "not", and "news" for "new" is worth saying.
   expect(correctQuery('note', ['not'])).toEqual({ words: [], corrected: false, missing: ['note'] });
   expect(correctQuery('news', ['new'])).toEqual({ words: ['new'], corrected: true, missing: [] });
