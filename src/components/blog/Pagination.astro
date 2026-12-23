@@ -10,11 +10,10 @@ interface Props {
 
 const { currentPage, totalPages } = Astro.props;
 
-// The first and last page, the current one and its neighbours. Undefined marks a gap of two or more.
+// The first and last page, and the current one with its neighbours. Undefined marks a gap.
 const pages: (number | undefined)[] = [];
 for (let page = 1; page <= totalPages; page += 1) {
-  const isShown = (number: number) => number === 1 || number === totalPages || Math.abs(number - currentPage) <= 1;
-  if (isShown(page) || (isShown(page - 1) && isShown(page + 1))) pages.push(page);
+  if (page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1) pages.push(page);
   else if (pages.at(-1) !== undefined) pages.push(undefined);
 }
 const pageUrl = (page: number) => (page === 1 ? '/blog/' : `/blog/page/${page}/`);
@@ -29,7 +28,7 @@ const pageUrl = (page: number) => (page === 1 ? '/blog/' : `/blog/page/${page}/`
       </a>
     ) : <span />}
     {/* On phones the numbers have a row of their own, above Previous and Next. */}
-    <ol class="flex items-center gap-1 max-sm:order-first max-sm:w-full max-sm:justify-center">
+    <ol class="flex flex-wrap items-center gap-0.5 sm:gap-1 max-sm:order-first max-sm:w-full max-sm:justify-center">
       {pages.map((page) => page === undefined ? (
         <li class="w-4 text-center text-muted-foreground" aria-hidden="true">…</li>
       ) : (

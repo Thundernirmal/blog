@@ -36,8 +36,9 @@ function rehypeAccessibleTables() {
   };
 }
 
-// The width of an article's text, .post-column in global.css: beside the contents, or the whole page.
-const POST_IMAGE_SIZES = '(min-width: 62rem) 45rem, calc(100vw - 2rem)';
+// The width of an article's text, .post-column in global.css: beside the contents, or the whole page. The page
+// is some 65px narrower than the window, for its gutters and a scrollbar, so the 59rem there is about 64rem here.
+const POST_IMAGE_SIZES = '(min-width: 64rem) 45rem, calc(100vw - 2rem)';
 // About as much text as fits above a picture on the first screen of an article.
 const FIRST_SCREEN_LINES = 8;
 const CHARACTERS_PER_LINE = 75;
@@ -133,8 +134,7 @@ export default defineConfig({
                 test: (id) => /\/astro\/(?:dist|virtual-modules)\/(?:transitions|prefetch)/.test(id)
                   || id.endsWith('astro:transitions/client')
                   || id.endsWith('/src/lib/haptics.ts')
-                  || id.endsWith('/src/lib/search-layout.ts')
-                  || id.endsWith('/src/lib/search-query.ts'),
+                  || id.endsWith('/src/lib/search-layout.ts'),
                 priority: 1,
               },
             ],

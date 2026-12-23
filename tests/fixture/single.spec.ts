@@ -8,7 +8,7 @@ for (const width of [320, 1440]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(200);
       await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.body.offsetWidth), path).toBe(0);
     }
     await page.goto('/blog/');
     await expect(page.getByRole('navigation', { name: 'Blog pagination' })).toHaveCount(0);

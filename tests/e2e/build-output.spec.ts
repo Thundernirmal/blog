@@ -142,7 +142,7 @@ test('article pictures are sized to their column, and only a first one near the 
     const prose = pages.get(path)!.split('article-prose').at(-1)!;
     const pictures = [...prose.matchAll(/<img [^>]*data-astro-image[^>]*>/g)];
     pictures.forEach(({ 0: picture, index }, place) => {
-      expect(picture, path).toContain('sizes="(min-width: 62rem) 45rem, calc(100vw - 2rem)"');
+      expect(picture, path).toContain('sizes="(min-width: 64rem) 45rem, calc(100vw - 2rem)"');
       const textBefore = prose.slice(0, index).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').length;
       if (place > 0 || textBefore > 1000) expect(picture, path).toContain('loading="lazy"');
       else if (textBefore < 350) expect(picture, path).toContain('loading="eager" fetchpriority="high"');

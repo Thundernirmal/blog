@@ -17,17 +17,30 @@ const work = await mkdtemp(join(tmpdir(), 'blog-fixture-'));
 const content = join(work, 'src', 'content', 'blog');
 const astro = join('node_modules', 'astro', 'bin', 'astro.mjs');
 
+// Ctrl+C ends the command that is running, and the copy is then deleted as after any other failure.
+const interrupted = new AbortController();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => interrupted.abort());
+
 /** Runs a command in the copy and returns how it ended with everything it printed. */
-function run(command, args, options = {}) {
+function run(command, args, { signal, ...options } = {}) {
   return new Promise((resolve) => {
-    execFile(command, args, { cwd: work, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' }, ...options }, (error, stdout, stderr) =>
-      resolve({ ok: !error, output: `${stdout}${stderr}` }));
+    let result;
+    execFile(command, args, {
+      cwd: work,
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+      signal: signal ? AbortSignal.any([signal, interrupted.signal]) : interrupted.signal,
+      killSignal: 'SIGINT',
+      ...options,
+    }, (error, stdout, stderr) => {
+      result = { ok: !error, output: `${stdout}${stderr}` };
+    }).on('close', () => setImmediate(() => resolve(result)));
   });
 }
 
 async function must(command, args) {
   const { ok, output } = await run(command, args);
-  if (!ok) throw new Error(`${command} ${args.join(' ')} failed:\n${output}`);
+  if (!ok) throw new Error(interrupted.signal.aborted ? 'Interrupted' : `${command} ${args.join(' ')} failed:\n${output}`);
   return output;
 }
 
@@ -148,7 +161,7 @@ async function expectDraftInDevelopment() {
     const url = `http://127.0.0.1:${port}/blog/draft-note/`;
     const deadline = Date.now() + 60_000;
     let page;
-    while (!page && Date.now() < deadline) {
+    while (!page && Date.now() < deadline && !interrupted.signal.aborted) {
       page = await fetch(url).then(async (response) => ({ status: response.status, html: await response.text() }), () => undefined);
       if (!page) await new Promise((resolve) => setTimeout(resolve, 250));
     }
@@ -201,5 +214,5 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
-  await rm(work, { recursive: true, force: true });
+  await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -8,6 +8,8 @@ import { brokenLinks, builtPages, pageHead, sitemapEntries } from '../e2e/site-f
 const pages = builtPages();
 const posts = publishedPosts();
 const archive = Array.from({ length: Math.ceil(posts.length / POSTS_PER_PAGE) }, (_, index) => (index === 0 ? '/blog/' : `/blog/page/${index + 1}/`));
+// Against the body, as the space kept for a scrollbar would hide the first 15px.
+const sidewaysScroll = () => document.documentElement.scrollWidth - document.body.offsetWidth;
 
 test('the archive lists every post once, newest first, over eight pages', () => {
   expect(posts).toHaveLength(78);
@@ -73,22 +75,30 @@ test('page numbers fit a 320px phone on every archive page', async ({ page }) =>
     await page.goto(path);
     const nav = page.getByRole('navigation', { name: 'Blog pagination' });
     await expect(nav.locator('[aria-current="page"]')).toHaveText(String(index + 1));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+    expect(await page.evaluate(sidewaysScroll), path).toBe(0);
     const { left, right } = await nav.evaluate((element) => {
       const boxes = [...element.querySelectorAll('a')].map((link) => link.getBoundingClientRect());
-      return { left: Math.min(...boxes.map((box) => box.left)), right: Math.max(...boxes.map((box) => box.right)) };
+      const page = element.getBoundingClientRect();
+      return { left: Math.min(...boxes.map((box) => box.left)) - page.left, right: page.right - Math.max(...boxes.map((box) => box.right)) };
     });
     expect(left, path).toBeGreaterThanOrEqual(0);
-    expect(right, path).toBeLessThanOrEqual(320);
+    expect(right, path).toBeGreaterThanOrEqual(0);
   }
+});
+
+test('enlarged text wraps the page numbers instead of widening the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/blog/page/5/');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  expect(await page.evaluate(sidewaysScroll)).toBe(0);
 });
 
 test('page numbers show the first, the last and the ones around, and step through the archive', async ({ page }) => {
   const numbers = () => page.getByRole('navigation', { name: 'Blog pagination' }).locator('li').allInnerTexts();
   for (const [path, expected] of [
     ['/blog/', '1 2 … 8'],
-    // A gap of one page shows that page.
-    ['/blog/page/4/', '1 2 3 4 5 … 8'],
+    ['/blog/page/3/', '1 2 3 4 … 8'],
+    ['/blog/page/5/', '1 … 4 5 6 … 8'],
     ['/blog/page/8/', '1 … 7 8'],
   ] as const) {
     await page.goto(path);
@@ -113,6 +123,6 @@ for (const [what, path] of [
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(sidewaysScroll)).toBe(0);
   });
 }
