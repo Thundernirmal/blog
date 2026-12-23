@@ -1133,17 +1133,39 @@ test('outline buttons draw their hairline border', async ({ page }) => {
   expect(colors.button).toBe(colors.border);
 });
 
-test('focus rings reach 3:1 contrast against the Latte page', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/blog/');
-  const link = page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true });
-  await link.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  const shadow = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
-  // The ring is drawn in the full mauve tone, not a 50% tint.
-  expect(shadow).toMatch(/(oklab|rgb)\([^)/,]*( [^)/,]*)*\) 0px 0px 0px 3px/);
-});
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`focus rings reach 3:1 contrast against the page in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/blog/');
+    const link = page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true });
+    await link.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const shadow = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
+    // The ring's colour, whichever way the browser writes it.
+    const ring = shadow.match(/([a-z]+\([^)]*\)) 0px 0px 0px 3px/)?.[1];
+    expect(ring, shadow).toBeDefined();
+    const contrast = await page.evaluate((ring) => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const background = getComputedStyle(document.body).backgroundColor;
+      const luminance = (color: string) => {
+        // Over the page's colour, so a translucent ring counts as it looks.
+        for (const layer of [background, color]) {
+          context.fillStyle = layer;
+          context.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const [first, second] = [luminance(ring), luminance(background)];
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }, ring!);
+    expect(contrast).toBeGreaterThanOrEqual(3);
+  });
+}
 
 test('enlarged text wraps instead of overflowing, on phones and desktops alike', async ({ page }) => {
   for (const route of ['/', '/blog/', '/tags/', '/tags/guides-and-tutorials/', '/about/', '/blog/windows-subsystem-for-linux-wsl/', '/404.html']) {

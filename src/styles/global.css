@@ -6,6 +6,7 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./print.css";
 /* Scan only UI sources: articles use plain classes styled below, and repo-wide
    detection would also read scripts, reports and docs. */
 @source "../**/*.{astro,ts,tsx}";
@@ -73,11 +74,11 @@
   --book-tint: 30%;
   /* Scrollbar thumbs use nirmalkatariya.com's per-flavour surfaces. */
   --scroll-thumb: var(--ctp-overlay0);
-  --scroll-thumb-hover: var(--ctp-overlay1);
 }
 
-/* Without a stored choice (or without JavaScript) the system preference decides. */
-@media (prefers-color-scheme: dark) {
+/* Without a stored choice (or without JavaScript) the system preference decides. Mocha is for screens:
+   paper is white, so printing always takes Latte. */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="latte"]) {
     /* Catppuccin Mocha */
     color-scheme: dark;
@@ -131,64 +132,65 @@
     --terminal-toolbar: var(--ctp-mantle);
     --book-tint: 20%;
     --scroll-thumb: var(--ctp-surface2);
-    --scroll-thumb-hover: var(--ctp-overlay0);
   }
 }
 
-:root[data-theme="mocha"] {
-  /* Catppuccin Mocha */
-  color-scheme: dark;
-  --ctp-rosewater: #f5e0dc;
-  --ctp-flamingo: #f2cdcd;
-  --ctp-pink: #f5c2e7;
-  --ctp-mauve: #cba6f7;
-  --ctp-red: #f38ba8;
-  --ctp-maroon: #eba0ac;
-  --ctp-peach: #fab387;
-  --ctp-yellow: #f9e2af;
-  --ctp-green: #a6e3a1;
-  --ctp-teal: #94e2d5;
-  --ctp-sky: #89dceb;
-  --ctp-sapphire: #74c7ec;
-  --ctp-blue: #89b4fa;
-  --ctp-lavender: #b4befe;
-  --ctp-text: #cdd6f4;
-  --ctp-subtext1: #bac2de;
-  --ctp-subtext0: #a6adc8;
-  --ctp-overlay2: #9399b2;
-  --ctp-overlay1: #7f849c;
-  --ctp-overlay0: #6c7086;
-  --ctp-surface2: #585b70;
-  --ctp-surface1: #45475a;
-  --ctp-surface0: #313244;
-  --ctp-base: #1e1e2e;
-  --ctp-mantle: #181825;
-  --ctp-crust: #11111b;
+/* The same block again for a stored choice: a test keeps the two equal. */
+@media screen {
+  :root[data-theme="mocha"] {
+    /* Catppuccin Mocha */
+    color-scheme: dark;
+    --ctp-rosewater: #f5e0dc;
+    --ctp-flamingo: #f2cdcd;
+    --ctp-pink: #f5c2e7;
+    --ctp-mauve: #cba6f7;
+    --ctp-red: #f38ba8;
+    --ctp-maroon: #eba0ac;
+    --ctp-peach: #fab387;
+    --ctp-yellow: #f9e2af;
+    --ctp-green: #a6e3a1;
+    --ctp-teal: #94e2d5;
+    --ctp-sky: #89dceb;
+    --ctp-sapphire: #74c7ec;
+    --ctp-blue: #89b4fa;
+    --ctp-lavender: #b4befe;
+    --ctp-text: #cdd6f4;
+    --ctp-subtext1: #bac2de;
+    --ctp-subtext0: #a6adc8;
+    --ctp-overlay2: #9399b2;
+    --ctp-overlay1: #7f849c;
+    --ctp-overlay0: #6c7086;
+    --ctp-surface2: #585b70;
+    --ctp-surface1: #45475a;
+    --ctp-surface0: #313244;
+    --ctp-base: #1e1e2e;
+    --ctp-mantle: #181825;
+    --ctp-crust: #11111b;
 
-  /* Mocha accents are light enough to read as text on every surface as-is. */
-  --tone-mauve: var(--ctp-mauve);
-  --tone-red: var(--ctp-red);
-  --tone-maroon: var(--ctp-maroon);
-  --tone-peach: var(--ctp-peach);
-  --tone-yellow: var(--ctp-yellow);
-  --tone-green: var(--ctp-green);
-  --tone-blue: var(--ctp-blue);
-  --tone-pink: var(--ctp-pink);
-  --tone-teal: var(--ctp-teal);
+    /* Mocha accents are light enough to read as text on every surface as-is. */
+    --tone-mauve: var(--ctp-mauve);
+    --tone-red: var(--ctp-red);
+    --tone-maroon: var(--ctp-maroon);
+    --tone-peach: var(--ctp-peach);
+    --tone-yellow: var(--ctp-yellow);
+    --tone-green: var(--ctp-green);
+    --tone-blue: var(--ctp-blue);
+    --tone-pink: var(--ctp-pink);
+    --tone-teal: var(--ctp-teal);
 
-  --ink: var(--ctp-text);
-  --ink-muted: var(--ctp-subtext0);
-  --ink-soft: var(--ctp-subtext1);
-  --on-accent: var(--ctp-crust);
-  --surface-muted: var(--ctp-surface0);
-  --surface-accent: var(--ctp-surface1);
-  --rule: var(--ctp-surface0);
-  --rule-strong: var(--ctp-surface1);
-  --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
-  --terminal-toolbar: var(--ctp-mantle);
-  --book-tint: 20%;
-  --scroll-thumb: var(--ctp-surface2);
-  --scroll-thumb-hover: var(--ctp-overlay0);
+    --ink: var(--ctp-text);
+    --ink-muted: var(--ctp-subtext0);
+    --ink-soft: var(--ctp-subtext1);
+    --on-accent: var(--ctp-crust);
+    --surface-muted: var(--ctp-surface0);
+    --surface-accent: var(--ctp-surface1);
+    --rule: var(--ctp-surface0);
+    --rule-strong: var(--ctp-surface1);
+    --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
+    --terminal-toolbar: var(--ctp-mantle);
+    --book-tint: 20%;
+    --scroll-thumb: var(--ctp-surface2);
+  }
 }
 
 :root {
@@ -202,8 +204,6 @@
   --foreground: var(--ink);
   --card: var(--ctp-mantle);
   --card-foreground: var(--ink);
-  --popover: var(--ctp-mantle);
-  --popover-foreground: var(--ink);
   --primary: var(--tone-mauve);
   --primary-foreground: var(--on-accent);
   --secondary: var(--surface-muted);
@@ -211,19 +211,12 @@
   --muted: var(--surface-muted);
   --muted-foreground: var(--ink-muted);
   --accent: var(--surface-accent);
-  --accent-foreground: var(--ink);
   --destructive: var(--tone-red);
-  --destructive-foreground: var(--on-accent);
   --border: var(--rule);
   --input: var(--rule-strong);
   --ring: var(--tone-mauve);
-  --warning: var(--tone-yellow);
-  --warning-foreground: var(--on-accent);
   --info: var(--tone-blue);
-  --info-foreground: var(--on-accent);
   --code-inline: var(--tone-peach);
-  --status-negative: var(--tone-red);
-  --status-caution: var(--tone-yellow);
   --status-positive: var(--tone-green);
   /* nirmalkatariya.com is built from square edges and hairline rules. */
   --radius: 0rem;
@@ -233,7 +226,6 @@
   --tone: var(--tone-mauve);
 
   /* Motion tokens and easings shared with nirmalkatariya.com. */
-  --motion-press: 100ms;
   --motion-hover: 220ms;
   --motion-enter: 340ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -248,28 +240,18 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
   --color-code-inline: var(--code-inline);
-  --color-status-negative: var(--status-negative);
-  --color-status-caution: var(--status-caution);
   --color-status-positive: var(--status-positive);
   --color-terminal-background: var(--terminal-background);
   --color-terminal-toolbar: var(--terminal-toolbar);
@@ -277,9 +259,6 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -1352,6 +1331,40 @@
   pagefind-summary,
   pagefind-results {
     display: block;
+  }
+}
+
+/* Expressive Code resets everything inside a block, from outside the layers, so its commands need this again. */
+.article-prose .expressive-code :is(pre, code, span) {
+  font-variant-ligatures: none;
+}
+
+/* High-contrast mode removes box shadows, which draw most focus rings here. An outline stays. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  /* The contents rail scrolls, which would clip the sides. */
+  .toc-link:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+/* The quiet rules under links reach 3:1 for people who ask for more contrast. */
+@media (prefers-contrast: more) {
+  :root {
+    --input: var(--muted-foreground);
+  }
+
+  .tone-ground {
+    --input: var(--foreground);
+  }
+
+  .footer-link,
+  .article-prose a {
+    text-decoration-color: currentColor;
   }
 }
 
