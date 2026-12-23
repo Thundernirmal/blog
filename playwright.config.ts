@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const includeWebKit = Boolean(process.env.CI) || process.env.PLAYWRIGHT_ALL_BROWSERS === '1';
-const port = Number(process.env.PORT ?? 4321);
+// Not a dev server's port, on this site or its sisters, so the tests can only meet dist/.
+const port = Number(process.env.PORT ?? 4415);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -24,8 +25,9 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node scripts/serve-dist.mjs',
+    env: { PORT: String(port) },
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });
