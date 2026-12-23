@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { scrollSettled } from './scroll';
 
 // The shared header, footer and icon conventions of nirmalkatariya.com and its sister sites.
 // Headless Chromium hides scrollbars by default; keeping them shows the classic 15px scrollbar that
@@ -632,22 +633,6 @@ test('Back, Forward and quick successive taps keep the header still and the unde
   for (const frame of frames) expect(Math.abs(frame.headerTop)).toBeLessThanOrEqual(0.5);
   expect(await settledUnderline(page, 'Tags')).toEqual(last);
 });
-
-// Waits until the page stops scrolling; the site scrolls smoothly, so focus and anchors animate.
-async function scrollSettled(page: Page) {
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    let last = Number.NaN;
-    let still = 0;
-    const tick = () => {
-      const y = window.scrollY;
-      still = y === last ? still + 1 : 0;
-      last = y;
-      if (still >= 4) resolve();
-      else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }));
-}
 
 // One swipe, with the finger moving up the screen to scroll down (direction 1) or down it to scroll up
 // (-1). Mobile Chromium gets real touch events, with momentum; desktop Chromium a wheel scroll gesture;

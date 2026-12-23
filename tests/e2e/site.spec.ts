@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { buttonVariants } from '../../src/components/ui/button';
 import { MIN_INDEXABLE_TAG_POSTS, POSTS_PER_PAGE } from '../../src/config';
 import { publishedPosts, SHELF_SIZE, tagCounts } from './posts';
+import { expectScroll, followInPlace, scrollSettled } from './scroll';
 
 const coreRoutes = [
   '/',
@@ -811,9 +812,8 @@ test('Back returns to the section link that was followed', async ({ page }) => {
   const link = page.locator('[data-section]').last();
   test.skip(await link.count() === 0, 'No article has sections');
   await link.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => scrollY);
-  // The router notes the position once scrolling has settled.
-  await expect.poll(() => page.evaluate(() => Math.abs((history.state?.scrollY ?? -9) - scrollY))).toBeLessThanOrEqual(1);
+  const before = await scrollSettled(page);
+  expect(before).toBeGreaterThan(0);
   const href = (await link.getAttribute('href'))!;
   await link.click();
   await expect(page).toHaveURL((url) => `${url.pathname}${url.hash}` === href);
@@ -822,6 +822,66 @@ test('Back returns to the section link that was followed', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(link).toBeInViewport({ timeout: 15_000 });
   expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(2);
+});
+
+test('Back, Forward and reload return an article to where it was left', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/blog/');
+  await followInPlace(page, 'main a[href="/blog/windows-subsystem-for-linux-wsl/"]');
+  await expect(page.locator('article h1')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 1200));
+  const left = await scrollSettled(page);
+  expect(left).toBeGreaterThan(1000);
+
+  await page.reload();
+  await expectScroll(page, left);
+  await followInPlace(page, '[data-site-header] a[href="/tags/"]');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+  await expectScroll(page, 0);
+  await page.goBack();
+  await expect(page.locator('article h1')).toBeAttached();
+  await expectScroll(page, left);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/blog\/$/);
+  await expect(page.locator('article h1')).toHaveCount(0);
+  await page.goForward();
+  await expect(page.locator('article h1')).toBeAttached();
+  await expectScroll(page, left);
+});
+
+test('Back, Forward and reload return search results to where they were left', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+  await page.goto('/');
+  await page.locator('[data-search-link]').click();
+  await page.locator('pagefind-input input').fill('a');
+  // Every result has a row from the start; Pagefind fills each one in as it nears the screen.
+  const results = page.locator('.pf-result');
+  await expect(results).toHaveCount(publishedPosts().length);
+  await expect(page.locator('.pf-result-link').first()).toBeVisible();
+  await expect(page.locator('.search-topics')).toBeHidden();
+  // The bottom is out of reach until the results are back, so a restore that ignores them falls short.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const left = await scrollSettled(page);
+  expect(left).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(results).toHaveCount(publishedPosts().length);
+  await expectScroll(page, left);
+  await followInPlace(page, '[data-site-header] a[href="/tags/"]');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
+  await page.goBack();
+  await expect(results).toHaveCount(publishedPosts().length);
+  await expectScroll(page, left);
+  await page.goBack();
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
+  await page.goForward();
+  await expect(results).toHaveCount(publishedPosts().length);
+  await expectScroll(page, left);
+
+  // A new query lets go of the old results' height.
+  await page.locator('pagefind-input input').fill('');
+  await expect(page.locator('#article-search')).not.toHaveAttribute('style', /min-height: \d/);
 });
 
 test('a tag page shows its own tag first on every article', async ({ page }) => {

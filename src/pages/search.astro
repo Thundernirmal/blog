@@ -24,12 +24,18 @@ const resultTemplate = `<li class="pf-result">
     <p>Search article titles, descriptions, tags, and body text.</p>
   </PageHeader>
 
-  <section id="article-search" class="pagefind-ui reading-width grid min-w-0 gap-4" aria-label="Article search">
+  <section id="article-search" class="pagefind-ui reading-width grid min-w-0 content-start gap-4" aria-label="Article search">
     <pagefind-input debounce="100" placeholder="Search articles…" autocomplete="off"></pagefind-input>
     <pagefind-summary></pagefind-summary>
     <pagefind-results show-images="false" hide-sub-results="true">
       <script type="text/pagefind-template" data-template="result" set:html={resultTemplate} is:inline />
     </pagefind-results>
+    {/* A reload restores the position while the page is still parsing, so reserve the height here (see the script below). */}
+    <script is:inline>
+      try {
+        document.getElementById('article-search').style.minHeight = sessionStorage.getItem(`search-height:${innerWidth}${location.search}`) ?? '';
+      } catch {}
+    </script>
   </section>
   {/* Before there is a query, the page offers somewhere to start. */}
   <section class="search-topics reading-width" aria-labelledby="search-topics">
@@ -39,6 +45,7 @@ const resultTemplate = `<li class="pf-result">
 
   <script>
     import '@pagefind/component-ui';
+    import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
 
     const setupSearch = () => {
       const field = document.querySelector<HTMLInputElement>('pagefind-input input');
@@ -62,8 +69,33 @@ const resultTemplate = `<li class="pf-result">
       const value = field.value.trim();
       if (value) url.searchParams.set('q', value);
       else url.searchParams.delete('q');
-      if (url.href !== location.href) history.replaceState(history.state, '', url);
+      if (url.href === location.href) return;
+      history.replaceState(history.state, '', url);
+      document.getElementById('article-search')!.style.minHeight = '';
     };
+
+    // Results render after Back, Forward or a reload has restored the scroll position, which a
+    // page still missing them would cut short. Remember how tall they were and reserve it.
+    const heightKey = (search: string) => `search-height:${innerWidth}${search}`;
+    const rememberHeight = () => {
+      const section = document.getElementById('article-search');
+      // On Back the address has already changed, so the field names the query.
+      const query = section?.querySelector<HTMLInputElement>('pagefind-input input')?.value.trim();
+      if (!section || !query || !section.querySelector('.pf-result-link')) return;
+      try {
+        sessionStorage.setItem(heightKey(`?${new URLSearchParams({ q: query })}`), `${section.offsetHeight}px`);
+      } catch {}
+    };
+    document.addEventListener('astro:before-swap', (rawEvent) => {
+      const event = rawEvent as TransitionBeforeSwapEvent;
+      rememberHeight();
+      const section = event.newDocument.getElementById('article-search');
+      if (!section || event.navigationType !== 'traverse') return;
+      try {
+        section.style.minHeight = sessionStorage.getItem(heightKey(event.to.search)) ?? '';
+      } catch {}
+    });
+    window.addEventListener('pagehide', rememberHeight);
     document.addEventListener('input', (event) => {
       if (event.target instanceof Element && event.target.matches('pagefind-input input')) syncQuery();
     });
