@@ -186,19 +186,24 @@ test('search feedback lasts until the field is usable and clearing the query upd
   await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 });
 
-test('an interrupted shortcut does not move focus on a later Search visit', async ({ page }) => {
-  await page.goto('/');
-  const release = await holdDocuments(page, /\/search\/$/);
-  try {
-    await page.keyboard.press('Control+K');
-    await expect(page.locator('[data-search-link]')).toHaveAttribute('aria-busy', 'true');
-    await press(page.locator('header a[href="/tags/"]'));
-    await expect(page).toHaveURL(/\/tags\/$/);
-  } finally {
-    release();
-  }
-  await press(page.locator('[data-search-link]'));
-  const field = page.locator('pagefind-input input');
-  await expect(field).toHaveAttribute('name', 'q');
-  await expect(field).not.toBeFocused();
+test.describe('with a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('an interrupted shortcut does not move focus on a later Search visit', async ({ page }) => {
+    await page.goto('/');
+    const release = await holdDocuments(page, /\/search\/$/);
+    try {
+      await page.keyboard.press('Control+K');
+      await expect(page.locator('[data-search-link]')).toHaveAttribute('aria-busy', 'true');
+      await press(page.locator('header a[href="/tags/"]'));
+      await expect(page).toHaveURL(/\/tags\/$/);
+    } finally {
+      release();
+    }
+    // A tap opens Search without focusing the field, so only a leftover shortcut could.
+    await page.locator('[data-search-link]').tap();
+    const field = page.locator('pagefind-input input');
+    await expect(field).toHaveAttribute('name', 'q');
+    await expect(field).not.toBeFocused();
+  });
 });
