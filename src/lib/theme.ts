@@ -46,6 +46,33 @@ function snapshotSize(): { width: number; height: number } {
   return { width: Math.max(width, innerWidth), height: Math.max(height, innerHeight) };
 }
 
+// While a view transition runs with the address bar shown, Chrome on Android places sticky elements as if
+// the bar were hidden: that much higher, which takes the header off the screen. So they hold their place as
+// relative elements until the reveal ends, and a scroll, which would carry them along, ends it.
+const stickyParts = '.site-header, .toc-disclosure, .toc-rail, .inside-look';
+let heldParts: HTMLElement[] = [];
+
+function holdStickyParts(): void {
+  const parts = [...document.querySelectorAll<HTMLElement>(stickyParts)]
+    .filter((part) => getComputedStyle(part).position === 'sticky')
+    .map((part) => ({ part, top: part.getBoundingClientRect().top }));
+  if (!parts.length) return;
+  for (const { part } of parts) Object.assign(part.style, { position: 'relative', top: '0px' });
+  for (const { part, top } of parts) part.style.top = `${top - part.getBoundingClientRect().top}px`;
+  heldParts = parts.map(({ part }) => part);
+  window.addEventListener('scroll', endReveal, { once: true });
+}
+
+function releaseStickyParts(): void {
+  window.removeEventListener('scroll', endReveal);
+  for (const part of heldParts) Object.assign(part.style, { position: '', top: '' });
+  heldParts = [];
+}
+
+function endReveal(): void {
+  activeTransition?.skipTransition();
+}
+
 let activeTransition: ViewTransition | undefined;
 let pageTransition: ViewTransition | undefined;
 let requestedTheme: Theme | undefined;
@@ -74,6 +101,7 @@ function setTheme(theme: Theme, origin: Element | null, persist = true): void {
     if (theme !== requestedTheme) return;
     requestedTheme = undefined;
     root.classList.remove('theme-switching');
+    releaseStickyParts();
   };
 
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -88,6 +116,8 @@ function setTheme(theme: Theme, origin: Element | null, persist = true): void {
   const x = rect ? rect.left + rect.width / 2 : width / 2;
   const y = rect ? rect.top + rect.height / 2 : 0;
   const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+  // The large viewport is taller than the window only while an address bar takes some of it.
+  if (height > innerHeight + 1) holdStickyParts();
   // Named page regions would otherwise cross-fade on their own instead of joining the reveal.
   root.classList.add('theme-switching');
   activeTransition?.skipTransition();

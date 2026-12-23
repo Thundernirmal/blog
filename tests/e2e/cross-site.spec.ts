@@ -263,3 +263,66 @@ test('the social card has a new address whenever the picture changes', async ({ 
   await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute('content', 'image/png');
   expect(await (await request.get(`/og-default.png?v=${version}`)).body()).toEqual(picture);
 });
+
+// Chrome on Android places sticky elements higher by the address bar's height while a view transition runs.
+// No browser here has such a bar, so the page is told of one and a style makes the same shift.
+for (const path of ['/', longArticle]) {
+  test(`the header stays in place while the theme changes under a phone's address bar on ${path}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+    await page.setViewportSize({ width: 412, height: 800 });
+    await page.goto(path);
+    test.skip(!(await page.evaluate(() => 'startViewTransition' in document)), 'Needs view transitions');
+    await page.addStyleTag({ content: `
+      html.theme-switching .site-header { top: -56px; }
+      html.theme-switching .toc-disclosure { top: calc(var(--site-header-height) - 57px); }
+    ` });
+    await page.evaluate(() => {
+      Object.defineProperty(window, 'innerHeight', { value: 744 });
+      scrollTo({ top: 900, behavior: 'instant' });
+    });
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+    const toggle = await centreOf(page.locator('[data-theme-toggle]'));
+
+    for (const theme of ['mocha', 'latte']) {
+      const places = page.evaluate(() => new Promise<{ during: string[]; after: string[] }>((resolve) => {
+        const bars = [...document.querySelectorAll('.site-header, .toc-disclosure')];
+        const place = () => [scrollY, ...bars.map((bar) => Math.round(bar.getBoundingClientRect().top))].join();
+        const during = new Set([place()]);
+        let started = false;
+        const frame = () => {
+          const switching = document.documentElement.classList.contains('theme-switching');
+          if (started && !switching) return resolve({ during: [...during], after: [place()] });
+          started ||= switching;
+          during.add(place());
+          requestAnimationFrame(frame);
+        };
+        frame();
+      }));
+      await clickAt(page, toggle);
+      const { during, after } = await places;
+      expect(during).toHaveLength(1);
+      expect(after).toEqual(during);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    }
+
+    // Once the reveal is over, the header is sticky again.
+    await expect(page.locator('[data-site-header]')).toHaveCSS('position', 'sticky');
+    await page.evaluate(() => scrollTo({ top: 1000, behavior: 'instant' }));
+    await expect.poll(async () => (await page.locator('[data-site-header]').boundingBox())!.y).toBe(0);
+  });
+}
+
+test('scrolling while the theme changes under an address bar leaves the header in place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await page.goto(longArticle);
+  await page.evaluate(() => {
+    const height = innerHeight - 56;
+    Object.defineProperty(window, 'innerHeight', { value: height });
+    scrollTo({ top: 900, behavior: 'instant' });
+  });
+  await clickAt(page, await centreOf(page.locator('[data-theme-toggle]')));
+  await page.evaluate(() => scrollTo({ top: 1000, behavior: 'instant' }));
+  await expect(page.locator('html')).not.toHaveClass(/theme-switching/);
+  await expect.poll(async () => (await page.locator('[data-site-header]').boundingBox())!.y).toBe(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'mocha');
+});
