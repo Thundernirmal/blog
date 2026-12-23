@@ -157,6 +157,24 @@ for (const [problem, answer] of [
   });
 }
 
+test('a search that comes back on a later visit runs the query in its address', async ({ page }) => {
+  await page.goto('/blog/');
+  await page.route(searchScript, (route) => route.abort());
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('a'), { href: '/search/?q=wsl', textContent: 'wsl' });
+    document.querySelector('main')!.append(link);
+    link.click();
+  });
+  await expect(status(page)).toHaveText("Couldn't load search. Try again.");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/blog\/$/);
+  await page.unroute(searchScript);
+  await page.goForward();
+  await expect(searchField(page)).toHaveValue('wsl');
+  // The site's own rows carry the note's colour.
+  await expect(page.locator('.pf-result [data-tone]').first()).toBeVisible();
+});
+
 test('an error page in place of Search gives the keys back', async ({ page }) => {
   await page.goto('/blog/');
   await page.route(searchPage, (route) => route.fulfill({ path: 'dist/404.html', status: 200, contentType: 'text/html' }));

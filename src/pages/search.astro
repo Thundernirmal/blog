@@ -216,6 +216,6 @@ const tags = getTagCounts(await getPublishedPosts()).map(({ tag }) => tag);
     });
     document.addEventListener('astro:page-load', setupSearch);
     // On a second try after a failed load, that event has already been.
-    if (document.querySelector('[data-focus-search]')) setupSearch();
+    setupSearch();
   </script>
 </BaseLayout>
