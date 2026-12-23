@@ -120,6 +120,19 @@ function toggleTheme(origin: Element): void {
   setTheme((requestedTheme ?? currentTheme()) === 'mocha' ? 'latte' : 'mocha', origin);
 }
 
+/**
+ * Does for an editable field what the press would have done, had a snapshot not taken it: a click sent by
+ * script neither gives focus nor moves the caret. With Shift, which extends a selection, that one is left.
+ */
+function focusField(element: Element, { clientX, clientY, shiftKey }: MouseEvent): void {
+  const field = element.closest<HTMLElement>('input, textarea, select, [contenteditable]');
+  field?.focus({ preventScroll: true });
+  if (shiftKey || !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  const caret = document.caretPositionFromPoint?.(clientX, clientY);
+  // Fields without a text selection, such as checkboxes, have a null selectionStart.
+  if (caret?.offsetNode === field && field.selectionStart !== null) field.setSelectionRange(caret.offset, caret.offset);
+}
+
 let initialized = false;
 
 export function initTheme(): void {
@@ -162,8 +175,7 @@ export function initTheme(): void {
       const send = () => {
         const element = document.elementFromPoint(event.clientX, event.clientY);
         if (element === root) return false;
-        // The press gave its focus to <html>, and a click sent by script gives none.
-        element?.closest<HTMLElement>('input, textarea, select, [contenteditable]')?.focus({ preventScroll: true });
+        if (element) focusField(element, event);
         element?.dispatchEvent(new MouseEvent('click', event));
         return true;
       };

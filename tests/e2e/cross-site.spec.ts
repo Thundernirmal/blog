@@ -68,6 +68,40 @@ for (const pause of [150, 250]) {
   });
 }
 
+for (const pause of [150, 250]) {
+  test(`a click in a filled search field ${pause}ms after the theme button puts the caret there`, async ({ page }) => {
+    test.skip(isMobileProject(), 'A tap ends the transition and reaches the field itself, where the browser picks the place');
+    await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+    await page.goto('/search/?q=linux');
+    const field = page.locator('pagefind-input input');
+    await expect(field).toHaveValue('linux');
+    const box = (await field.boundingBox())!;
+    const { start, two } = await field.evaluate((input) => {
+      const style = getComputedStyle(input);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = style.font;
+      return { start: parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft), two: context.measureText('li').width };
+    });
+    // Before the first letter or after the second, with the caret at the end before or the whole query selected.
+    for (const [offset, expected, selected] of [
+      [start - 3, 'xlinux', false],
+      [start + two, 'lixnux', false],
+      [start - 3, 'xlinux', true],
+      [start + two, 'lixnux', true],
+    ] as const) {
+      await field.fill('linux');
+      if (selected) await field.selectText();
+      await clickAt(page, await centreOf(page.locator('[data-theme-toggle]')));
+      await page.waitForTimeout(pause);
+      await clickAt(page, { x: box.x + offset, y: box.y + box.height / 2 });
+      await expect(field).toBeFocused();
+      await page.keyboard.type('x');
+      await expect(field).toHaveValue(expected);
+      await expect(page.locator('html')).not.toHaveClass(/theme-switching/);
+    }
+  });
+}
+
 // C-02
 test('every link to another site in the page around the articles opens a new tab and says so', async ({ page }) => {
   for (const route of ['/', '/about/', '/blog/', longArticle]) {
