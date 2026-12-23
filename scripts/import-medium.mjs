@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { load } from 'cheerio';
+import { createDocument } from '@mixmark-io/domino';
 import { XMLParser } from 'fast-xml-parser';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
@@ -84,8 +84,8 @@ function normalizeText(value) {
   return value.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function descriptionFrom($) {
-  const opening = normalizeText($('p').first().text());
+function descriptionFrom(document) {
+  const opening = normalizeText(document.querySelector('p')?.textContent ?? '');
   if (opening.length <= 180) return opening;
   const clipped = opening.slice(0, 177).replace(/\s+\S*$/, '').trim();
   return `${clipped}…`;
@@ -99,32 +99,37 @@ function externalLinksFromMarkdown(markdown) {
   return [...new Set(links)];
 }
 
-function normalizeHeadings($, title) {
-  const firstHeading = $('h1, h2, h3, h4').first();
-  if (firstHeading.length && normalizeText(firstHeading.text()).toLowerCase() === normalizeText(title).toLowerCase()) {
-    firstHeading.remove();
-  }
-  $('h4').each((_, element) => {
-    $(element).replaceWith(`<h3>${$(element).html() ?? ''}</h3>`);
-  });
-  $('h3').each((_, element) => {
-    $(element).replaceWith(`<h2>${$(element).html() ?? ''}</h2>`);
-  });
+function elementWith(document, tagName, html) {
+  const element = document.createElement(tagName);
+  element.innerHTML = html;
+  return element;
 }
 
-function combineAdjacentCodeBlocks($) {
-  $('pre').each((_, element) => {
-    if (!element.parent) return;
-    const lines = [$(element).text()];
-    let next = $(element).next();
-    while (next.is('pre')) {
-      lines.push(next.text());
-      const removable = next;
-      next = next.next();
-      removable.remove();
+function normalizeHeadings(document, title) {
+  const firstHeading = document.querySelector('h1, h2, h3, h4');
+  if (firstHeading && normalizeText(firstHeading.textContent).toLowerCase() === normalizeText(title).toLowerCase()) {
+    firstHeading.remove();
+  }
+  for (const [from, to] of [['h4', 'h3'], ['h3', 'h2']]) {
+    for (const heading of Array.from(document.querySelectorAll(from))) {
+      heading.replaceWith(elementWith(document, to, heading.innerHTML));
     }
-    $(element).empty().append($('<code></code>').text(lines.join('\n')));
-  });
+  }
+}
+
+function combineAdjacentCodeBlocks(document) {
+  for (const block of Array.from(document.querySelectorAll('pre'))) {
+    if (!block.parentNode) continue;
+    const lines = [block.textContent];
+    while (block.nextElementSibling?.matches('pre')) {
+      lines.push(block.nextElementSibling.textContent);
+      block.nextElementSibling.remove();
+    }
+    const code = document.createElement('code');
+    code.textContent = lines.join('\n');
+    block.innerHTML = '';
+    block.appendChild(code);
+  }
 }
 
 async function downloadFigure(sourceUrl, directory, index) {
@@ -178,73 +183,72 @@ async function convertArticle(item, report, existingMediumPosts) {
 
   await mkdir(directory, { recursive: true });
   const html = getText(item['content:encoded']);
-  const $ = load(`<main>${html}</main>`, { decodeEntities: true });
-  $('img[src*="medium.com/_/stat"]').remove();
-  $('script, style, iframe').remove();
-  normalizeHeadings($, title);
-  combineAdjacentCodeBlocks($);
-  const description = descriptionFrom($);
+  const document = createDocument(`<main>${html}</main>`);
+  for (const element of Array.from(document.querySelectorAll('img[src*="medium.com/_/stat"], script, style, iframe'))) element.remove();
+  normalizeHeadings(document, title);
+  combineAdjacentCodeBlocks(document);
+  const description = descriptionFrom(document);
 
-  $('a[href]').each((_, element) => {
+  const anchors = Array.from(document.querySelectorAll('a[href]'));
+  for (const anchor of anchors) {
+    const href = anchor.getAttribute('href');
     try {
-      $(element).attr('href', cleanUrl($(element).attr('href')));
+      anchor.setAttribute('href', cleanUrl(href));
     } catch {
-      report.warnings.push({ slug, warning: `Could not normalize link: ${$(element).attr('href')}` });
+      report.warnings.push({ slug, warning: `Could not normalize link: ${href}` });
     }
-  });
-  const externalLinks = [...new Set(
-    $('a[href]').toArray().map((element) => $(element).attr('href')).filter((href) => href?.startsWith('http')),
-  )];
+  }
+  const externalLinks = [...new Set(anchors.map((anchor) => anchor.getAttribute('href')).filter((href) => href.startsWith('http')))];
 
   const figures = [];
   let imageIndex = 0;
-  for (const element of $('figure').toArray()) {
-    const figure = $(element);
-    const image = figure.find('img').first();
-    if (!image.length || !image.attr('src')) {
+  for (const figure of Array.from(document.querySelectorAll('figure'))) {
+    const image = figure.querySelector('img');
+    const src = image?.getAttribute('src');
+    if (!src) {
       figure.remove();
       continue;
     }
     imageIndex += 1;
     let downloaded;
     try {
-      downloaded = await downloadFigure(image.attr('src'), directory, imageIndex);
+      downloaded = await downloadFigure(src, directory, imageIndex);
     } catch (error) {
-      report.failedDownloads.push({ slug, sourceUrl: image.attr('src'), error: error.message });
+      report.failedDownloads.push({ slug, sourceUrl: src, error: error.message });
       figure.remove();
       continue;
     }
-    const captionElement = figure.find('figcaption');
-    const captionHtml = captionElement.html() ?? '';
+    const captionElement = figure.querySelector('figcaption');
+    const captionHtml = captionElement?.innerHTML ?? '';
     const caption = normalizeText(turndown.turndown(captionHtml));
-    const captionText = normalizeText(captionElement.text());
-    const existingAlt = normalizeText(image.attr('alt') ?? '');
+    const captionText = normalizeText(captionElement?.textContent ?? '');
+    const existingAlt = normalizeText(image.getAttribute('alt') ?? '');
     const alt = existingAlt || captionText || `Image from “${title}”`;
     const token = `MEDIUMFIGURE${String(imageIndex).padStart(2, '0')}`;
     const markdown = `![${alt.replace(/\]/g, '\\]')}](./${downloaded.filename})${captionHtml ? `\n\n<span class="image-caption">${captionHtml}</span>` : ''}`;
     figures.push({ token, markdown, alt, caption, ...downloaded });
-    figure.replaceWith(`<p>${token}</p>`);
+    figure.replaceWith(elementWith(document, 'p', token));
   }
 
-  for (const element of $('img').toArray()) {
-    const image = $(element);
-    if (!image.attr('src')) continue;
+  for (const image of Array.from(document.querySelectorAll('img'))) {
+    const src = image.getAttribute('src');
+    if (!src) continue;
     imageIndex += 1;
     let downloaded;
     try {
-      downloaded = await downloadFigure(image.attr('src'), directory, imageIndex);
+      downloaded = await downloadFigure(src, directory, imageIndex);
     } catch (error) {
-      report.failedDownloads.push({ slug, sourceUrl: image.attr('src'), error: error.message });
+      report.failedDownloads.push({ slug, sourceUrl: src, error: error.message });
       image.remove();
       continue;
     }
-    const alt = normalizeText(image.attr('alt') ?? '') || `Image from “${title}”`;
+    const alt = normalizeText(image.getAttribute('alt') ?? '') || `Image from “${title}”`;
     const token = `MEDIUMFIGURE${String(imageIndex).padStart(2, '0')}`;
     figures.push({ token, markdown: `![${alt.replace(/\]/g, '\\]')}](./${downloaded.filename})`, alt, caption: '', ...downloaded });
-    image.replaceWith(token);
+    image.replaceWith(document.createTextNode(token));
   }
 
-  let markdown = turndown.turndown($('main').html() ?? '').trim();
+  let markdown = turndown.turndown(document.querySelector('main').innerHTML).trim();
   for (const figure of figures) markdown = markdown.replace(figure.token, figure.markdown);
   markdown = markdown
     .replace(/\n{3,}/g, '\n\n')

@@ -6,8 +6,10 @@ The approved product and technical decisions live in [SPEC.md](./SPEC.md).
 
 ## Requirements
 
-- Node.js 24.18.1 or newer
+- Node.js 24.24.0 or newer
 - npm 10.9 or newer
+
+Two packages stay behind their latest release: `typescript` on 6.x, because `@astrojs/check` does not accept 7 yet, and `@types/node` on the major version of the pinned Node. The `svgo` overrides in `package.json` replace two parsers with known vulnerabilities; remove them once `svgo` depends on `css-select` 7 and `css-what` 8.1 itself.
 
 ## Local development
 
