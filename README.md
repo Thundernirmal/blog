@@ -38,7 +38,7 @@ CI also runs WebKit. To include it locally, install Playwright’s WebKit system
 
 `npm test` runs the type check, the script tests, the build and Playwright, in that order. `npm run test:e2e` tests whatever is in `dist/`, so build first.
 
-`npm run test:fixture` builds a temporary copy of the site with generated posts and tests what the real articles cannot show, such as many pages and a draft. CI runs it as its own job.
+`npm run test:fixture` builds a temporary copy of the site with generated posts and tests what the real articles cannot show, such as many pages and a draft. The copy takes about 700 MB in the temporary folder, which `TMPDIR` can change, and is deleted afterwards. CI runs it as its own job.
 
 The production build is written to `dist/`. Pagefind runs after Astro and adds its static search index to `dist/pagefind/<version>/`. The version in the path keeps a browser that cached an older Pagefind from pairing it with a new index, so only content-hashed files there are cached for a year. The development copy under `public/pagefind/` is generated, ignored by Git, and removed automatically before every production build to prevent stale files from being deployed.
 
@@ -85,7 +85,9 @@ heroAlt: "What the photograph shows."
 
 `tone` is the note's colour: `mauve`, `pink`, `red`, `peach`, `yellow`, `green`, `teal` or `blue`. Pick it from the photograph, and not the one the note before or after it has. Without it the note is mauve. `heroImage` is optional, but needs `heroAlt`. Remove `updatedAt` until the article changes.
 
-The other optional fields are documented and validated in `src/content.config.ts`. Drafts are excluded from lists, feeds, search, and production routes.
+The folder's name is the article's address, unless `slug` gives another. Slugs and tags use lowercase letters, digits and single hyphens. The build stops, and names the file, for any other form, for an empty or impossible date, for two articles with one address, and for a heading without a letter or digit. It only warns about a date in the future and about neighbours that share a tone.
+
+The other optional fields are documented and validated in `src/content.config.ts`. Drafts are excluded from lists, feeds, search, and production routes. The development server shows them.
 
 ## Medium import
 
@@ -142,9 +144,11 @@ scripts/
   check-external-links.mjs, check-live-site.mjs
                     Weekly checks
   draw-images.mjs   Social card and home-screen icon
+  build-fixture.mjs Copy of the site with generated posts, and its tests
   import-medium.mjs, medium-import-report.json
                     Medium importer and its last report
 tests/e2e/          Playwright and axe accessibility tests
+tests/fixture/      Tests of the site built with generated posts
 tests/scripts/      Node tests for the scripts, without a browser
 .github/workflows/  CI for every pull request, and the weekly checks
 public/             Static icons, social image, and Pages headers

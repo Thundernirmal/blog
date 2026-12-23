@@ -160,8 +160,8 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 
 ### 7.6 About and 404
 
-- About copy stays concise: author identity, subjects, links, and the relationship to `zsh-web`/Nirmal's Shell.
-- 404 uses the terminal motif, explains what happened, and links to Home, Blog, and Search.
+- About copy stays concise: author identity, subjects, links including email for corrections, where the notes come from, and the relationship to `zsh-web`/Nirmal's Shell.
+- 404 uses the terminal motif, names the address that was asked for, explains what happened, and links to Home, Blog, and Search.
 - No fake command input or dead interactive control.
 
 ## 8. Visual Design System
@@ -218,8 +218,8 @@ Define the `blog` collection in `src/content.config.ts` using Astro 7's `glob()`
 | --- | --- | --- |
 | `title` | string | Required; unique within the site. |
 | `description` | string | Required; 50–180 characters preferred. |
-| `publishedAt` | coerced date | Required. |
-| `updatedAt` | coerced date | Optional; only display when later than publication. |
+| `publishedAt` | date | Required. An empty or impossible date stops the build. |
+| `updatedAt` | date | Optional; only display when later than publication. |
 | `draft` | boolean | Defaults to `false`. |
 | `tags` | string array | Defaults to `[]`; normalized lowercase slugs. |
 | `tone` | Catppuccin accent name | Optional; defaults to `mauve`. The note's colour, picked from its hero image. |
@@ -311,9 +311,8 @@ blog/
 │   ├── lib/                Content, dates, reading time, sections, theme, motion and navigation
 │   ├── pages/
 │   │   ├── blog/
-│   │   │   ├── index.astro
-│   │   │   ├── [slug].astro
-│   │   │   └── page/[page].astro
+│   │   │   ├── [...page].astro   /blog/, then /blog/page/2/ and on
+│   │   │   └── [slug].astro
 │   │   ├── tags/
 │   │   │   ├── index.astro
 │   │   │   └── [tag].astro
@@ -322,13 +321,15 @@ blog/
 │   │   ├── index.astro
 │   │   ├── robots.txt.ts
 │   │   ├── rss.xml.ts
+│   │   ├── search-words.json.ts  The words a search query is checked against
 │   │   └── search.astro
-│   ├── styles/             global.css (tokens and shared styles), home.css, search.css
+│   ├── styles/             global.css (tokens and shared styles), home.css, search.css, print.css
 │   ├── config.ts
 │   ├── content.config.ts
 │   └── env.d.ts
 ├── tests/
 │   ├── e2e/                Playwright and axe
+│   ├── fixture/            Playwright, on a copy of the site with generated posts
 │   └── scripts/            Node tests for the scripts
 ├── AGENTS.md
 ├── README.md
@@ -337,7 +338,7 @@ blog/
 ├── components.json
 ├── ec.config.mjs
 ├── package.json
-├── playwright.config.ts
+├── playwright.config.ts, playwright.fixture.config.ts
 └── tsconfig.json
 ```
 
@@ -383,7 +384,7 @@ Dependency versions are selected and locked at implementation time after compati
 - Published/updated dates use ISO values in metadata and `<time datetime>` in UI.
 - Branded `og-default.png` in the same Catppuccin/terminal visual language.
 - RSS includes title, description, canonical link, published date, and categories for every non-draft article.
-- Official sitemap integration includes all public static routes.
+- Official sitemap integration includes every indexable page, with the date it last changed. Search and tags with fewer than two articles are left out.
 - `robots.txt` is generated from the configured site URL and references the sitemap.
 - Feed and sitemap discovery links appear in `<head>`.
 
