@@ -1,5 +1,5 @@
 ---
-import { ArrowLeftIcon, ArrowUpRightIcon, InfoIcon } from 'lucide-react';
+import { ArrowLeftIcon, InfoIcon } from 'lucide-react';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import PostMeta from '@/components/blog/PostMeta.astro';
@@ -7,6 +7,8 @@ import TagList from '@/components/blog/TagList.astro';
 import TableOfContents from '@/components/blog/TableOfContents.astro';
 import PostNavigation from '@/components/blog/PostNavigation.astro';
 import ShareButton from '@/components/blog/ShareButton.astro';
+import ImageDialog from '@/components/blog/ImageDialog.astro';
+import TextLink from '@/components/TextLink.astro';
 import { SITE } from '@/config';
 import type { BlogPost } from '@/lib/content';
 import { getPostReadingTime, getPostSlug, getPostUrl } from '@/lib/content';
@@ -68,7 +70,10 @@ const socialImage = post.data.heroImage;
       </nav>
       <h1 class="display page-title text-balance" data-note-title={getPostSlug(post)} data-pagefind-meta="title">{post.data.title}</h1>
       <p class="note-cover-intro" data-pagefind-meta="description">{post.data.description}</p>
-      <PostMeta publishedAt={post.data.publishedAt} updatedAt={post.data.updatedAt} readingMinutes={getPostReadingTime(post)} />
+      <div class="byline">
+        <p data-pagefind-ignore>By <a href="/about/" rel="author">{SITE.author}</a> ·</p>{' '}
+        <PostMeta publishedAt={post.data.publishedAt} updatedAt={post.data.updatedAt} readingMinutes={getPostReadingTime(post)} />
+      </div>
     </header>
 
     {/* The contents rail comes first, then the text's column; notes, prose and footer share that column. */}
@@ -80,10 +85,7 @@ const socialImage = post.data.heroImage;
             <Alert role="note" className="border-0 bg-transparent p-0">
               <InfoIcon aria-hidden="true" />
               <AlertDescription>
-                Published in {post.data.publishedAt.getUTCFullYear()}; some details may have changed.
-                {post.data.originalUrl && (
-                  <> <a href={post.data.originalUrl}>Read it on Medium<ArrowUpRightIcon className="external-icon ml-0.5 inline align-[-0.125em]" size={14} strokeWidth={2} aria-hidden="true" /></a></>
-                )}
+                Written in {post.data.publishedAt.getUTCFullYear()} and kept as published{post.data.originalUrl && ' on Medium'}. Some details are out of date.
               </AlertDescription>
             </Alert>
           </div>
@@ -100,9 +102,13 @@ const socialImage = post.data.heroImage;
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4">
         <TagList tags={post.data.tags} />
-        <ShareButton title={post.data.title} text={post.data.description} />
+        <div class="flex flex-wrap items-center gap-x-6">
+          {post.data.originalUrl && <TextLink href={post.data.originalUrl} external>First published on Medium</TextLink>}
+          <ShareButton title={post.data.title} text={post.data.description} />
+        </div>
       </div>
       <PostNavigation newer={newer} older={older} />
     </div>
   </div>
+  <ImageDialog />
 </BaseLayout>

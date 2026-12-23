@@ -8,8 +8,11 @@ export default defineEcConfig({
   themeCssSelector: (theme) => `[data-theme="${theme.name.replace('catppuccin-', '')}"]`,
   useDarkModeMediaQuery: true,
   defaultLocale: 'en-US',
-  defaultProps: { wrap: true },
-  emitExternalStylesheet: true,
+  // A wrapped command continues two columns in, so it never reads as the next one.
+  defaultProps: { wrap: true, hangingIndent: 2 },
+  // In the page itself: the router does not wait for a stylesheet inside the text, so a followed section
+  // link would scroll first and the code blocks would then grow and push the section away.
+  emitExternalStylesheet: false,
   styleOverrides: {
     borderRadius: '0',
     codeFontFamily: 'var(--font-mono)',
