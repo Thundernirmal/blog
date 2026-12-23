@@ -38,6 +38,8 @@ CI also runs WebKit. To include it locally, install Playwright’s WebKit system
 
 `npm test` runs the type check, the script tests, the build and Playwright, in that order. `npm run test:e2e` tests whatever is in `dist/`, so build first.
 
+`npm run test:fixture` builds a temporary copy of the site with generated posts and tests what the real articles cannot show, such as many pages and a draft. CI runs it as its own job.
+
 The production build is written to `dist/`. Pagefind runs after Astro and adds its static search index to `dist/pagefind/<version>/`. The version in the path keeps a browser that cached an older Pagefind from pairing it with a new index, so only content-hashed files there are cached for a year. The development copy under `public/pagefind/` is generated, ignored by Git, and removed automatically before every production build to prevent stale files from being deployed.
 
 ## Performance checks
