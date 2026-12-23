@@ -5,3 +5,32 @@
 pagefind-input:not(:defined) {
   min-height: var(--pf-input-height);
 }
+
+/* The fallback shows only when the field stays away. */
+.search-fallback {
+  line-height: 1.5rem;
+  color: var(--muted-foreground);
+}
+
+.search-fallback a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .search-fallback {
+    animation: search-fallback 0.2s 2s backwards;
+  }
+}
+
+@keyframes search-fallback {
+  from { visibility: hidden; }
+}
+
+/* A phone on its side is short, and its keyboard takes half of that: the results matter more. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  div:has(> .search-intro) {
+    display: none;
+  }
+}

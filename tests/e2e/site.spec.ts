@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { buttonVariants } from '../../src/components/ui/button';
 import { MIN_INDEXABLE_TAG_POSTS, POSTS_PER_PAGE } from '../../src/config';
+import { countLabel } from '../../src/lib/home';
 import { publishedPosts, SHELF_SIZE, tagCounts } from './posts';
 import { expectScroll, followInPlace, scrollSettled } from './scroll';
 
@@ -183,7 +184,7 @@ test('the header rule appears once the page scrolls under it', async ({ page }) 
 
 test('SEO metadata keeps utility and thin archive pages out of search', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle("Nirmal's Notes — Linux, Software & Hardware");
+  await expect(page).toHaveTitle('Nirmal’s Notes — Linux, Software & Hardware');
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
   await page.goto('/search/');
@@ -213,6 +214,12 @@ test('the about page reflects the current profile and portfolio variants', async
   await expect(page.getByRole('link', { name: 'Personal Site' })).toHaveAttribute('href', 'https://nirmalkatariya.com');
   // Named parts beside their text, separated by rules rather than boxed.
   await expect(page.locator('.split-section')).toHaveCount(2);
+  // Mail opens in the reader's mail app, so these links are not marked as leaving the site.
+  for (const name of ['Email', 'Tell me']) {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', 'mailto:contact@nirmalkatariya.com');
+    await expect(link).not.toHaveAttribute('target');
+  }
   // Off-site links say so: a trailing Lucide ArrowUpRight and a new-tab note for screen readers.
   for (const name of ['Personal Site', 'Retro Site', 'GitHub', 'Medium']) {
     const link = page.locator('main').getByRole('link', { name: `${name} (opens in a new tab)` });
@@ -521,7 +528,7 @@ test('the table of contents uses the right responsive control', async ({ page })
   }
 });
 
-test('a section chosen from the phone contents list lands just below the header', async ({ page }) => {
+test('a section chosen from the phone contents list lands just below the contents line', async ({ page }) => {
   // With motion on, as the list folding away is what once carried the heading out of view.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const width of [320, 390]) {
@@ -538,7 +545,7 @@ test('a section chosen from the phone contents list lands just below the header'
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
       await expect(disclosure).not.toHaveAttribute('open');
       const gap = () => page.evaluate((target) => document.getElementById(target)!.getBoundingClientRect().top
-        - document.querySelector('[data-site-header]')!.getBoundingClientRect().bottom, id);
+        - document.querySelector('details[data-table-of-contents] > summary')!.getBoundingClientRect().bottom, id);
       // Settled: in place, and still there once everything has stopped moving.
       await expect.poll(gap, { message: `${id} at ${width}px` }).toBeLessThanOrEqual(40);
       await page.waitForTimeout(700);
@@ -556,7 +563,8 @@ test('the table of contents highlights the section in view', async ({ page }) =>
     : page.locator('nav[data-table-of-contents]');
 
   await expect(tableOfContents.locator('a[href="#timeline"]')).toHaveAttribute('aria-current', 'location');
-  await expect(page.locator('[data-toc-current]').first()).toHaveText('Timeline');
+  // The contents line names no section until the text reaches one.
+  await expect(page.locator('[data-toc-current]')).toHaveText('');
 
   await page.locator('#wsl-1-vs-wsl-2').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
   await expect(tableOfContents.locator('a[href="#wsl-1-vs-wsl-2"]')).toHaveAttribute('aria-current', 'location');
@@ -655,7 +663,7 @@ test('the desktop table of contents does not scroll horizontally', async ({ page
 test('the home shelf shows the newest articles, each linked under its own title', async ({ page }) => {
   await page.goto('/');
   // The hero ends in the portfolio's mauve period, hidden from the heading's accessible name.
-  await expect(page.getByRole('heading', { level: 1, name: "Nirmal's Notes", exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nirmal’s Notes', exact: true })).toBeVisible();
   await expect(page.locator('#home-page-header h1 [aria-hidden="true"]')).toHaveText('.');
   const posts = publishedPosts();
   const newest = posts.slice(0, SHELF_SIZE);
@@ -668,8 +676,15 @@ test('the home shelf shows the newest articles, each linked under its own title'
     const name = `${title} ${date} · `.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     await expect(note).toHaveAccessibleName(new RegExp(`^${name}\\d+ min read$`));
   }
-  await expect(page.getByRole('link', { name: 'Read the latest' })).toHaveAttribute('href', newest[0]!.path);
-  await expect(page.getByRole('link', { name: `All ${posts.length} articles` })).toHaveAttribute('href', '/blog/');
+  // Which of the two shows depends on the newest note's age when the site was built.
+  const browse = page.getByRole('link', { name: 'Browse the notes', exact: true });
+  if (await browse.count() > 0) {
+    await expect(browse).toHaveAttribute('href', '/blog/');
+    await expect(page.locator('.home-offer')).toContainText(/Notes from \d{4}/);
+  } else {
+    await expect(page.getByRole('link', { name: `Read the latest: ${newest[0]!.title}`, exact: true })).toHaveAttribute('href', newest[0]!.path);
+    await expect(page.getByRole('link', { name: countLabel(posts.length, 'article'), exact: true })).toHaveAttribute('href', '/blog/');
+  }
 });
 
 test('pointing at or tabbing to a spine opens that book and closes the others', async ({ page }) => {
@@ -740,11 +755,11 @@ test('phones stack the shelf into a pile with one photograph at most', async ({ 
 
 test('the home page lists what each note covers, with links that reach a heading that exists', async ({ page, request }) => {
   await page.goto('/');
-  const notes = page.locator('.inside dl > div');
+  const notes = page.locator('.inside-notes > div');
   test.skip(await notes.count() === 0, 'No article has sections');
   const paths = new Map(publishedPosts().map(({ title, path }) => [title, path]));
   for (const note of await notes.all()) {
-    const title = note.locator('dt a');
+    const title = note.getByRole('heading', { level: 3 }).getByRole('link');
     const path = paths.get((await title.textContent())!)!;
     await expect(title).toHaveAttribute('href', path);
     const html = await (await request.get(path)).text();
@@ -763,7 +778,7 @@ test('the home page lists what each note covers, with links that reach a heading
       expect(html, href).toContain(`id="${href.split('#')[1]}"`);
     }
   }
-  for (const link of await page.locator('.inside dl a').all()) {
+  for (const link of await page.locator('.inside-notes a').all()) {
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
@@ -791,7 +806,7 @@ test('pointing at or tabbing to a section shows a look inside it, and nothing mo
     expect(Math.abs(width - size.width) + Math.abs(height - size.height)).toBeLessThan(1);
   }
   // Focus wins, even though reaching it scrolls other sections under the resting pointer.
-  await page.locator('.inside dt a').first().focus();
+  await page.locator('.inside h3 a').first().focus();
   await page.keyboard.press('Tab');
   await expect(links.first()).toBeFocused();
   await page.waitForTimeout(300);
@@ -900,6 +915,30 @@ for (const query of ['?q=a', '?utm_source=email&q=a']) {
     await expectRestored();
   });
 }
+
+test('Back returns to the same place in the results while the article is still loading its scripts', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+  await page.route(/\/_astro\/.*\.js/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue().catch(() => {});
+  });
+  await page.goto('/search/?q=a');
+  const last = page.locator('.pf-result').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.locator('.pf-result-link')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const left = await scrollSettled(page);
+  expect(left).toBeGreaterThan(0);
+  await followInPlace(page, `.pf-result-link[href="${await last.locator('.pf-result-link').getAttribute('href')}"]`);
+  await expect(page.locator('article h1')).toBeAttached();
+  await page.goBack();
+  await expect(page.locator('.pf-result').last().locator('.pf-result-link')).toBeVisible();
+  // The article's own load event comes after Back, once its scripts are in.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.pf-result').last().locator('.pf-result-link')).toBeVisible();
+  await expectScroll(page, left);
+});
 
 test('a query changed just before a reload does not keep the height of the old results', async ({ page }) => {
   await page.goto('/search/?q=a');
@@ -1091,7 +1130,7 @@ test('the header brand is the portfolio-style "~/notes" path, and a mauve chevro
   await page.goto('/tags/');
   const header = page.locator('[data-site-header]');
   if ((page.viewportSize()?.width ?? 0) >= 640) {
-    const brand = header.getByRole('link', { name: "Nirmal's Notes, home", exact: true });
+    const brand = header.getByRole('link', { name: 'Nirmal’s Notes, home', exact: true });
     await expect(brand).toBeVisible();
     await expect(brand).toHaveText('~/notes');
     await expect(brand.locator('.text-primary')).toHaveText('~/');
@@ -1108,7 +1147,8 @@ test('the 404 page shows the shared terminal window and recovery links', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Path not found.' })).toBeVisible();
   const terminal = page.locator('.terminal-window');
   await expect(terminal.locator('.terminal-title')).toHaveText('nirmal@Tiger: ~/notes');
-  await expect(terminal).toContainText('cd: no such file or directory: /requested/page');
+  // At its own address there is no missing path to name. review-p1.spec.ts covers real ones.
+  await expect(terminal).toContainText('cd: no such file or directory: the page you asked for');
   await expect(terminal.locator('.terminal-status-end')).toHaveText('exit 1');
   const recovery = page.getByRole('navigation', { name: 'Recovery links' });
   for (const name of ['Home', 'Blog', 'Search']) await expect(recovery.getByRole('link', { name, exact: true })).toBeVisible();
@@ -1133,17 +1173,39 @@ test('outline buttons draw their hairline border', async ({ page }) => {
   expect(colors.button).toBe(colors.border);
 });
 
-test('focus rings reach 3:1 contrast against the Latte page', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/blog/');
-  const link = page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true });
-  await link.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  const shadow = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
-  // The ring is drawn in the full mauve tone, not a 50% tint.
-  expect(shadow).toMatch(/(oklab|rgb)\([^)/,]*( [^)/,]*)*\) 0px 0px 0px 3px/);
-});
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`focus rings reach 3:1 contrast against the page in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/blog/');
+    const link = page.locator('[data-site-header]').getByRole('link', { name: 'Tags', exact: true });
+    await link.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const shadow = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
+    // The ring's colour, whichever way the browser writes it.
+    const ring = shadow.match(/([a-z]+\([^)]*\)) 0px 0px 0px 3px/)?.[1];
+    expect(ring, shadow).toBeDefined();
+    const contrast = await page.evaluate((ring) => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const background = getComputedStyle(document.body).backgroundColor;
+      const luminance = (color: string) => {
+        // Over the page's colour, so a translucent ring counts as it looks.
+        for (const layer of [background, color]) {
+          context.fillStyle = layer;
+          context.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const [first, second] = [luminance(ring), luminance(background)];
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }, ring!);
+    expect(contrast).toBeGreaterThanOrEqual(3);
+  });
+}
 
 test('enlarged text wraps instead of overflowing, on phones and desktops alike', async ({ page }) => {
   for (const route of ['/', '/blog/', '/tags/', '/tags/guides-and-tutorials/', '/about/', '/blog/windows-subsystem-for-linux-wsl/', '/404.html']) {

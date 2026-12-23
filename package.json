@@ -21,8 +21,12 @@
     "preview": "astro preview",
     "import:medium": "node scripts/import-medium.mjs",
     "check:external-links": "node scripts/check-external-links.mjs",
+    "check:live": "node scripts/check-live-site.mjs",
+    "draw:images": "node scripts/draw-images.mjs",
     "test:e2e": "playwright test",
-    "test": "npm run check && npm run build && npm run test:e2e",
+    "test:scripts": "node --test --test-timeout=30000 \"tests/scripts/*.test.mjs\"",
+    "test:fixture": "node scripts/build-fixture.mjs",
+    "test": "npm run check && npm run test:scripts && npm run build && npm run test:e2e",
     "test:lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {

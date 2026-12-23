@@ -1,6 +1,6 @@
 # Nirmal's Notes — Astro 7 Blog Specification
 
-**Status:** Approved; implementation complete, deployment pending  
+**Status:** Live at https://blog.nirmalkatariya.com, deployed by Cloudflare Pages from `main`  
 **Date:** 2026-08-09  
 **Implementation gate:** Approved by the user on 2026-08-09. The site implementation, Medium migration, and Cloudflare Pages configuration are authorized by this specification.
 
@@ -18,7 +18,7 @@ These are defaults to approve or replace before implementation:
 
 | Field | Proposed value |
 | --- | --- |
-| Site name | **Nirmal's Notes** |
+| Site name | **Nirmal’s Notes** |
 | Tagline | **Practical notes on software, hardware, Linux, and the tools in between.** |
 | Author | **Nirmal Katariya** |
 | Canonical URL | **https://blog.nirmalkatariya.com** |
@@ -47,7 +47,7 @@ The implementation must keep site identity in one typed configuration module so 
 - No separate notes, projects, or portfolio collections.
 - No automated rewriting of old Medium articles. Import fidelity comes before editorial changes.
 - No live dependency on Medium during development, build, or runtime.
-- No analytics by default. Cloudflare Web Analytics can be added later only after an explicit privacy decision.
+- No analytics beyond Cloudflare Web Analytics, which is on by the owner's decision (2026-12-23). Section 12.5 says how it reaches the page.
 - No per-post generated social image in v1; one polished branded fallback image is sufficient.
 
 ## 5. Research Findings and Decisions
@@ -160,8 +160,8 @@ All public HTML routes use trailing slashes and canonical URLs. Drafts must neve
 
 ### 7.6 About and 404
 
-- About copy stays concise: author identity, subjects, links, and the relationship to `zsh-web`/Nirmal's Shell.
-- 404 uses the terminal motif, explains what happened, and links to Home, Blog, and Search.
+- About copy stays concise: author identity, subjects, links including email for corrections, where the notes come from, and the relationship to `zsh-web`/Nirmal's Shell.
+- 404 uses the terminal motif, names the address that was asked for, explains what happened, and links to Home, Blog, and Search.
 - No fake command input or dead interactive control.
 
 ## 8. Visual Design System
@@ -218,8 +218,8 @@ Define the `blog` collection in `src/content.config.ts` using Astro 7's `glob()`
 | --- | --- | --- |
 | `title` | string | Required; unique within the site. |
 | `description` | string | Required; 50–180 characters preferred. |
-| `publishedAt` | coerced date | Required. |
-| `updatedAt` | coerced date | Optional; only display when later than publication. |
+| `publishedAt` | date | Required. An empty or impossible date stops the build. |
+| `updatedAt` | date | Optional; only display when later than publication. |
 | `draft` | boolean | Defaults to `false`. |
 | `tags` | string array | Defaults to `[]`; normalized lowercase slugs. |
 | `tone` | Catppuccin accent name | Optional; defaults to `mauve`. The note's colour, picked from its hero image. |
@@ -272,7 +272,7 @@ Importer behavior:
 6. Download every content image locally using deterministic names. The final site must not hotlink Medium's CDN.
 7. Preserve original publication/update dates, original URL, Medium ID, and tags in frontmatter.
 8. Derive a short description from the opening paragraph, then flag it for human review.
-9. Refuse to overwrite an existing post unless an explicit `--force` option is supplied.
+9. Refuse to overwrite an existing post unless an explicit `--force` option is supplied. It is for future imports only: used on the published articles it would undo their review.
 10. Produce a migration report listing imported posts, images, empty alt text, failed downloads, conversion warnings, and external links.
 
 ### 10.3 Manual fidelity and accessibility pass
@@ -282,55 +282,37 @@ Importer behavior:
 - Keep all photo/source attribution and figure captions.
 - Correct conversion damage such as broken lists or adjacent code blocks, but do not silently modernize claims or rewrite the author's voice.
 - Mark old technical guidance `archived: true` where it could be mistaken for current instructions.
-- Check all external links; report dead or redirected sources instead of silently changing citations.
+- Check all external links (`npm run check:external-links`, weekly in CI); report dead or redirected sources instead of silently changing citations.
 - After launch, update each Medium story's canonical link to the new blog URL. Medium documents this as an author-only manual action, so it is not automated.
 
 ## 11. Project Structure
 
 ```text
 blog/
+├── .github/workflows/
+│   ├── ci.yml              Checks, Lighthouse and one test job per browser
+│   └── links.yml           Weekly check of external links and the live site
 ├── public/
 │   ├── _headers
-│   ├── favicon.svg
-│   ├── favicon.png
-│   └── og-default.png
-├── scripts/
-│   └── import-medium.mjs
+│   ├── favicon.svg, favicon.png, favicon-32.png
+│   └── og-default.svg, og-default.png
+├── scripts/                Build steps, checks, image drawing and the Medium importer
 ├── src/
 │   ├── components/
-│   │   ├── blog/
-│   │   │   ├── NotePhoto.astro
-│   │   │   ├── Pagination.astro
-│   │   │   ├── PostCard.astro
-│   │   │   ├── PostMeta.astro
-│   │   │   ├── PostNavigation.astro
-│   │   │   ├── ShareButton.astro
-│   │   │   ├── TableOfContents.astro
-│   │   │   ├── TagLink.astro
-│   │   │   └── TagList.astro
-│   │   ├── layout/
-│   │   │   ├── Footer.astro
-│   │   │   ├── Header.astro
-│   │   │   └── PageHeader.astro
-│   │   ├── seo/
-│   │   │   └── SEO.astro
-│   │   └── ui/
-│   │       └── shadcn source components
-│   ├── content/
-│   │   └── blog/
+│   │   ├── TerminalPrompt.astro, TerminalWindow.astro, TextLink.astro
+│   │   ├── blog/           Cards, photographs, metadata, contents, tags, pagination, sharing
+│   │   ├── layout/         Header, footer and page header
+│   │   ├── seo/            SEO.astro
+│   │   └── ui/             shadcn source components
+│   ├── content/blog/       One folder per article, with its images
 │   ├── layouts/
 │   │   ├── BaseLayout.astro
 │   │   └── PostLayout.astro
-│   ├── lib/
-│   │   ├── content.ts
-│   │   ├── dates.ts
-│   │   ├── reading-time.ts
-│   │   └── utils.ts
+│   ├── lib/                Content, dates, reading time, sections, theme, motion and navigation
 │   ├── pages/
 │   │   ├── blog/
-│   │   │   ├── index.astro
-│   │   │   ├── [slug].astro
-│   │   │   └── page/[page].astro
+│   │   │   ├── [...page].astro   /blog/, then /blog/page/2/ and on
+│   │   │   └── [slug].astro
 │   │   ├── tags/
 │   │   │   ├── index.astro
 │   │   │   └── [tag].astro
@@ -339,20 +321,25 @@ blog/
 │   │   ├── index.astro
 │   │   ├── robots.txt.ts
 │   │   ├── rss.xml.ts
+│   │   ├── search-words.json.ts  The words a search query is checked against
 │   │   └── search.astro
-│   ├── styles/
-│   │   ├── global.css
-│   │   ├── home.css
-│   │   └── search.css
+│   ├── styles/             global.css (tokens and shared styles), home.css, search.css, print.css
 │   ├── config.ts
-│   └── content.config.ts
+│   ├── content.config.ts
+│   └── env.d.ts
 ├── tests/
-│   └── e2e/
+│   ├── e2e/                Playwright and axe
+│   ├── fixture/            Playwright, on a copy of the site with generated posts
+│   └── scripts/            Node tests for the scripts
+├── AGENTS.md
+├── README.md
+├── SPEC.md
 ├── astro.config.mjs
 ├── components.json
+├── ec.config.mjs
 ├── package.json
-├── tsconfig.json
-└── SPEC.md
+├── playwright.config.ts, playwright.fixture.config.ts
+└── tsconfig.json
 ```
 
 The exact component split may be consolidated during implementation when a file would otherwise be trivial, but route boundaries, collection ownership, and the single global token file remain fixed.
@@ -397,13 +384,14 @@ Dependency versions are selected and locked at implementation time after compati
 - Published/updated dates use ISO values in metadata and `<time datetime>` in UI.
 - Branded `og-default.png` in the same Catppuccin/terminal visual language.
 - RSS includes title, description, canonical link, published date, and categories for every non-draft article.
-- Official sitemap integration includes all public static routes.
+- Official sitemap integration includes every indexable page, with the date it last changed. Search and tags with fewer than two articles are left out.
 - `robots.txt` is generated from the configured site URL and references the sitemap.
 - Feed and sitemap discovery links appear in `<head>`.
 
 ### 12.5 Security and privacy
 
-- No runtime third-party scripts, analytics, trackers, external fonts, or Medium image requests.
+- The build contains no third-party scripts, analytics, trackers, external fonts, or Medium image requests.
+- Cloudflare Web Analytics is on, by the owner's decision (2026-12-23). It is switched on in the Cloudflare dashboard, and Cloudflare adds its script to pages at delivery, so it is not in `dist/` or in the Lighthouse reports. It is the only analytics on the site.
 - Cloudflare `_headers` sets `X-Content-Type-Options`, a conservative `Referrer-Policy`, `Permissions-Policy`, and clickjacking protection.
 - A Content Security Policy is added only after validating Astro/Pagefind output so it does not ship in a knowingly broken state.
 - External links from author-controlled UI use safe `rel` values when opening a new tab.
@@ -479,10 +467,10 @@ Deployment model: Git-connected Cloudflare Pages project.
 Additional rules:
 
 - Every pull request gets a Pages preview deployment before production merge.
-- The custom domain is attached only after the preview passes acceptance checks.
-- `site` in `astro.config.mjs` must equal the final canonical production URL before launch.
+- The custom domain is attached. `site` in `astro.config.mjs` and `url` in `src/config.ts` must both equal it.
+- Merging to `main` publishes the site. `npm run check:live` checks it afterwards.
 - Cache hashed `/_astro/*` assets as immutable; use shorter safe caching for HTML, RSS, sitemap, and Pagefind metadata.
-- The static Astro `404.html` must be verified on the deployed Pages hostname.
+- An unknown address must answer 404 with the static `404.html`; the live check covers this.
 
 ## 17. Implementation Sequence After Approval
 

@@ -19,6 +19,10 @@ export async function getStaticPaths() {
 
 const { post, newer, older } = Astro.props;
 const { Content, headings } = await render(post);
+
+// A heading's address is made of its letters and digits. One with neither, such as an emoji, gets an empty id.
+const unnamed = headings.find(({ slug }) => !slug);
+if (unnamed) throw new Error(`${post.filePath}: no link can reach the heading “${unnamed.text}”. Add a word to it.`);
 ---
 
 <PostLayout post={post} headings={headings} newer={newer} older={older}>

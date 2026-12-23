@@ -1,5 +1,18 @@
 import type { TransitionBeforePreparationEvent } from 'astro:transitions/client';
 
+/** Sent on the document when the search box will not start. */
+export const SEARCH_FAILED = 'search:failed';
+
+const waitingBox = () => document.querySelector('pagefind-input:not(:defined)');
+
+/**
+ * Settles with the page's scripts, and fails when one is missing or throws. `astro:page-load` cannot tell: it
+ * waits for the whole page, and the one of an article just left may come over the search page. Nor can a
+ * script's own error event, as the router does not run a script again that it has tried.
+ */
+const pageScripts = () => Promise.all([...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src^="/_astro/"]')]
+  .map((script) => import(/* @vite-ignore */ script.src)));
+
 let initialized = false;
 let finishPending: (() => void) | undefined;
 
@@ -62,13 +75,15 @@ export function initNavigationStatus(): void {
   document.addEventListener('astro:after-swap', () => {
     finishPending?.();
     // On the first Search visit the field still needs its route-specific script.
-    if (!document.querySelector('pagefind-input:not(:defined)')) return;
+    if (!waitingBox()) return;
     const finish = showProgress('search');
     if (!finish) return;
     customElements.whenDefined('pagefind-input').then(() => finish());
-    document.addEventListener('astro:page-load', () => {
-      if (!customElements.get('pagefind-input')) finish("Couldn't load search. Try again.");
-    }, { once: true });
+    pageScripts().catch(() => {
+      if (!waitingBox()) return;
+      finish("Couldn't load search. Try again.");
+      document.dispatchEvent(new Event(SEARCH_FAILED));
+    });
   });
 
   window.addEventListener('pageshow', (event) => {

@@ -17,18 +17,18 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
 
 {visible.length >= 3 && (
   <>
-    {/* One line until asked for: its name, then the section in view. */}
+    {/* One line until asked for: its name, then the section in view once the text has reached one. */}
     <details class="fold toc-disclosure min-w-0 border-y" data-pagefind-ignore data-table-of-contents>
       <summary>
         <span class="font-medium">On This Page</span>
-        <span class="truncate text-right text-sm text-muted-foreground" data-toc-current>{visible[0]?.text}</span>
+        <span class="truncate text-right text-sm text-muted-foreground" data-toc-current></span>
         <ChevronDownIcon aria-hidden="true" />
       </summary>
-      <ol class="grid pb-2 text-[0.9375rem] text-muted-foreground">
+      <ol class="toc-menu grid grid-cols-[minmax(0,1fr)] pb-2 text-[0.9375rem] text-muted-foreground wrap-anywhere">
         {visible.map((heading) => (
           <li class:list={[heading.depth === 3 && 'pl-4']}>
             <a
-              class="flex min-h-11 items-center rounded-sm py-1 transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none aria-[current=location]:text-primary"
+              class="flex min-h-11 items-center rounded-sm py-1 transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none aria-[current=location]:text-primary"
               href={`#${heading.slug}`}
               data-toc-link
             >
@@ -40,7 +40,7 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
     </details>
     <nav class="toc-rail" aria-label="On this page" data-pagefind-ignore data-table-of-contents>
       <p class="mb-3 font-medium text-foreground">On This Page</p>
-      <ol class="toc-list grid text-[0.9375rem] leading-5 text-muted-foreground">
+      <ol class="toc-list grid grid-cols-[minmax(0,1fr)] text-[0.9375rem] leading-5 text-muted-foreground wrap-anywhere">
         {visible.map((heading) => (
           <li class:list={[heading.depth === 3 && 'toc-sub']}>
             <a
@@ -74,6 +74,8 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
       return;
     }
 
+    const disclosure = document.querySelector<HTMLDetailsElement>('details[data-table-of-contents]');
+    const contentsLine = disclosure?.querySelector<HTMLElement>('summary');
     let animationFrame = 0;
 
     // One marker slides along the rail to the section in view.
@@ -87,30 +89,52 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
     const railSize = new ResizeObserver(placeMarker);
     if (rail) railSize.observe(rail);
 
+    const labels = document.querySelectorAll<HTMLElement>('[data-toc-current]');
     let currentSlug: string | undefined;
     const setActiveHeading = (slug: string) => {
       if (currentSlug === slug) return;
       currentSlug = slug;
-      const activeHeading = headings.find((heading) => heading.id === slug);
       for (const link of links) {
         const isActive = decodeURIComponent(link.hash.slice(1)) === slug;
         if (isActive) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
       }
       placeMarker();
+    };
 
-      if (activeHeading) {
-        for (const tableOfContents of document.querySelectorAll<HTMLElement>('[data-table-of-contents]')) {
-          const current = tableOfContents.querySelector<HTMLElement>('[data-toc-current]');
-          if (current) current.textContent = activeHeading.textContent?.trim() ?? '';
-        }
-      }
+    // Names the section in the closed list, or nothing above the first heading.
+    const setLabel = (heading?: HTMLElement) => {
+      const text = heading?.textContent?.trim() ?? '';
+      for (const label of labels) if (label.textContent !== text) label.textContent = text;
+    };
+
+    // A chosen section stays marked while the page scrolls to it, and then until the reader scrolls: the
+    // sections on the way are not news, and in a tall window the last ones can never reach the top.
+    let held = false;
+    let arrived = false;
+    let arrivalTimer = 0;
+    const arrive = () => {
+      window.clearTimeout(arrivalTimer);
+      arrived = true;
+    };
+    // Covers a choice that needs no scrolling, and tells the end by a pause in browsers without scrollend.
+    const pause = 'onscrollend' in window ? 1000 : 200;
+    const awaitArrival = () => {
+      window.clearTimeout(arrivalTimer);
+      arrivalTimer = window.setTimeout(arrive, pause);
+    };
+    const release = () => {
+      held = false;
+      window.clearTimeout(arrivalTimer);
     };
 
     const updateActiveHeading = () => {
       animationFrame = 0;
-      const headerHeight = document.querySelector<HTMLElement>('body > div > header')?.offsetHeight ?? 0;
-      const activationLine = Math.max(headerHeight + 24, Math.min(window.innerHeight * 0.3, 240));
+      if (held) return;
+      // Just below where a followed link sets its heading: clear of the header, and of the contents line
+      // where that is shown.
+      const landing = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + (contentsLine?.offsetHeight ?? 0);
+      const activationLine = Math.max(landing + 8, Math.min(window.innerHeight * 0.3, 240));
       let activeHeading = headings[0];
 
       for (const heading of headings) {
@@ -123,41 +147,63 @@ const visible = headings.filter((heading) => heading.depth === 2 || heading.dept
       }
 
       setActiveHeading(activeHeading.id);
+      setLabel(headings[0].getBoundingClientRect().top > activationLine ? undefined : activeHeading);
     };
 
     const requestUpdate = () => {
       if (animationFrame === 0) animationFrame = window.requestAnimationFrame(updateActiveHeading);
     };
 
-    const updateFromLinkClick = (event: Event) => {
-      const link = event.currentTarget as HTMLAnchorElement;
-      setActiveHeading(decodeURIComponent(link.hash.slice(1)));
-      const disclosure = link.closest('details');
-      if (!disclosure?.open) return;
-      // Closed at once rather than animated: the browser measures where the heading is right after this
-      // click, and a list still folding away above it would carry the heading out of view.
-      disclosure.setAttribute('data-instant', '');
-      disclosure.open = false;
-      void disclosure.offsetHeight;
-      disclosure.removeAttribute('data-instant');
+    const onScroll = () => {
+      if (held && arrived) release();
+      else if (held) awaitArrival();
+      requestUpdate();
     };
 
-    window.addEventListener('scroll', requestUpdate, { passive: true });
-    window.addEventListener('resize', requestUpdate);
-    for (const link of links) {
-      link.addEventListener('click', updateFromLinkClick);
-    }
+    const updateFromLinkClick = (event: MouseEvent) => {
+      // Opening the section in another tab leaves this page where it is.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const slug = decodeURIComponent((event.currentTarget as HTMLAnchorElement).hash.slice(1));
+      setActiveHeading(slug);
+      setLabel(headings.find((heading) => heading.id === slug));
+      held = true;
+      arrived = false;
+      awaitArrival();
+      if (disclosure) disclosure.open = false;
+    };
+
+    // The open list lies over the text, so it closes once the reader turns to something else.
+    const closeFromOutside = (event: Event) => {
+      const target = event instanceof FocusEvent ? event.relatedTarget : event.target;
+      if (disclosure?.open && target instanceof Node && !disclosure.contains(target)) disclosure.open = false;
+    };
+    const closeFromKeyboard = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !disclosure?.open) return;
+      disclosure.open = false;
+      contentsLine?.focus({ preventScroll: true });
+    };
+
+    const listening = new AbortController();
+    const { signal } = listening;
+    window.addEventListener('scroll', onScroll, { passive: true, signal });
+    window.addEventListener('scrollend', arrive, { signal });
+    window.addEventListener('resize', requestUpdate, { signal });
+    for (const type of ['wheel', 'touchmove', 'keydown']) window.addEventListener(type, release, { passive: true, signal });
+    for (const link of links) link.addEventListener('click', updateFromLinkClick, { signal });
+    document.addEventListener('pointerdown', closeFromOutside, { signal });
+    disclosure?.addEventListener('focusout', closeFromOutside, { signal });
+    disclosure?.addEventListener('keydown', closeFromKeyboard, { signal });
     requestUpdate();
 
     cleanUpScrollSpy = () => {
+      listening.abort();
       railSize.disconnect();
-      window.removeEventListener('scroll', requestUpdate);
-      window.removeEventListener('resize', requestUpdate);
-      for (const link of links) link.removeEventListener('click', updateFromLinkClick);
+      window.clearTimeout(arrivalTimer);
       if (animationFrame !== 0) window.cancelAnimationFrame(animationFrame);
     };
   }
 
   document.addEventListener('astro:page-load', initializeScrollSpy);
+  document.addEventListener('astro:before-swap', () => cleanUpScrollSpy?.());
   initializeScrollSpy();
 </script>

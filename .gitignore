@@ -10,6 +10,7 @@ playwright-report/
 test-results/
 blob-report/
 lighthouse-reports/
+link-report/
 
 # Local agent skill, not part of the repo
 .agents/skills/design-taste-frontend/

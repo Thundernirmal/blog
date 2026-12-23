@@ -1,0 +1,54 @@
+---
+import { FileTextIcon } from 'lucide-react';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/layout/PageHeader.astro';
+import PostCard from '@/components/blog/PostCard.astro';
+import Pagination from '@/components/blog/Pagination.astro';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { getArchivePages, getPublishedPosts, type BlogPost } from '@/lib/content';
+
+interface Props {
+  posts: BlogPost[];
+  currentPage: number;
+  totalPages: number;
+  totalPosts: number;
+}
+
+/** The archive: /blog/, then /blog/page/2/ and on. */
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return getArchivePages(posts).map((pagePosts, index, pages) => ({
+    params: { page: index === 0 ? undefined : `page/${index + 1}` },
+    props: { posts: pagePosts, currentPage: index + 1, totalPages: pages.length, totalPosts: posts.length },
+  }));
+}
+
+const { posts, currentPage, totalPages, totalPosts } = Astro.props;
+const isFirst = currentPage === 1;
+---
+
+<BaseLayout
+  title={isFirst ? 'Blog' : `Blog — Page ${currentPage}`}
+  description={isFirst ? 'All articles from Nirmal’s Notes.' : `Article archive page ${currentPage}.`}
+  canonicalPath={isFirst ? '/blog/' : `/blog/page/${currentPage}/`}
+>
+  <PageHeader title="Blog">
+    <p>Writing on Linux, software, hardware, and the tools that make computing more interesting.{!isFirst && ` Page ${currentPage} of ${totalPages}, ${totalPosts} articles.`}</p>
+  </PageHeader>
+
+  {posts.length > 0 ? (
+    <div class="post-list reading-width" data-reveal-list>
+      {posts.map((post, index) => <PostCard post={post} priority={isFirst && index === 0} />)}
+    </div>
+  ) : (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><FileTextIcon aria-hidden="true" /></EmptyMedia>
+        <EmptyTitle>No Articles Yet</EmptyTitle>
+        <EmptyDescription>New writing will appear here after it is published.</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  )}
+
+  <Pagination currentPage={currentPage} totalPages={totalPages} />
+</BaseLayout>

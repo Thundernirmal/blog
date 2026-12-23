@@ -97,11 +97,12 @@ const links = [
 </header>
 
 <script>
-  import { navigate, type TransitionBeforeSwapEvent } from 'astro:transitions/client';
+  import { initFocusReturn } from '@/lib/focus-return';
   import { initMotion } from '@/lib/motion';
   import { initNavUnderline } from '@/lib/nav-underline';
   import { initNavigationStatus } from '@/lib/navigation-status';
   import { initNoteTransition } from '@/lib/note-transition';
+  import { initSearchFocus } from '@/lib/search-focus';
   import { initSearchLayout } from '@/lib/search-layout';
   import { initTheme } from '@/lib/theme';
 
@@ -110,15 +111,9 @@ const links = [
   initMotion();
   initNoteTransition();
   initNavUnderline();
+  initFocusReturn();
+  initSearchFocus();
   initSearchLayout();
-
-  // Scope focus to this navigation. A cancelled shortcut must not affect a later Search visit.
-  document.addEventListener('astro:before-swap', (rawEvent) => {
-    const event = rawEvent as TransitionBeforeSwapEvent;
-    if (event.info?.focusSearch) {
-      event.newDocument.querySelector('pagefind-input')?.setAttribute('data-focus-search', '');
-    }
-  });
 
   // The search link names its shortcut for this platform: ⌘K on Apple keyboards, Ctrl+K elsewhere,
   // as on the portfolio. Title and aria-keyshortcuts change no layout, so nothing shifts.
@@ -219,24 +214,13 @@ const links = [
 
   document.addEventListener('astro:page-load', setupScrollBrand);
   document.addEventListener('astro:page-load', setupHeaderState);
-  setupHeaderState();
-
-  document.addEventListener('keydown', (event) => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
-    event.preventDefault();
-    // Already on search: bring the field back with its query selected instead of reloading the page.
-    const field = document.querySelector('[data-navigation-pending]')
-      ? null
-      : document.querySelector<HTMLInputElement>('pagefind-input input');
-    if (field) {
-      field.focus();
-      field.select();
-      return;
-    }
-    // Naming the search link as the source gives the shortcut the same pending feedback as a tap.
-    navigate('/search/', {
-      info: { focusSearch: true },
-      sourceElement: document.querySelector<HTMLElement>('[data-site-header] [data-search-link]') ?? undefined,
-    });
+  // The router replaces <html>'s attributes, and scrolls to a followed section before the page load above.
+  document.addEventListener('astro:before-swap', (event) => {
+    cleanUpHeaderState?.();
+    event.newDocument.documentElement.style.setProperty(
+      '--site-header-height',
+      document.documentElement.style.getPropertyValue('--site-header-height'),
+    );
   });
+  setupHeaderState();
 </script>

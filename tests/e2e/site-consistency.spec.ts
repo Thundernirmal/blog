@@ -353,8 +353,8 @@ test('UI chrome uses Lucide arrows rather than arrow glyphs', async ({ page }) =
     if ((await link.count()) === 0) continue;
     expect(await box(link.locator(`svg.lucide-${icon}`))).toMatchObject({ width: 14, height: 14 });
   }
-  const medium = page.getByRole('link', { name: 'Read the original on Medium' });
-  if ((await medium.count()) > 0) expect(await box(medium.locator('svg.lucide-arrow-up-right'))).toMatchObject({ width: 14, height: 14 });
+  const medium = page.getByRole('link', { name: 'First published on Medium (opens in a new tab)' });
+  expect(await box(medium.locator('svg.lucide-arrow-up-right'))).toMatchObject({ width: 14, height: 14 });
   const share = page.getByRole('button', { name: 'Share Article' });
   expect(await box(share.locator('svg.lucide-share-2'))).toMatchObject({ width: 14, height: 14 });
 
@@ -386,7 +386,7 @@ test('keyboard focus walks the header in order with the shared mauve ring', asyn
 
   const expected = phone
     ? ['Home', 'Blog', 'Tags', 'About', 'Search articles']
-    : ["Nirmal's Notes, home", 'Blog', 'Tags', 'About', 'Search articles', 'GitHub (opens in a new tab)'];
+    : ['Nirmal’s Notes, home', 'Blog', 'Tags', 'About', 'Search articles', 'GitHub (opens in a new tab)'];
   const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ring').trim());
   expect(ring).not.toBe('');
   for (const name of expected) {

@@ -6,6 +6,7 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./print.css";
 /* Scan only UI sources: articles use plain classes styled below, and repo-wide
    detection would also read scripts, reports and docs. */
 @source "../**/*.{astro,ts,tsx}";
@@ -73,11 +74,11 @@
   --book-tint: 30%;
   /* Scrollbar thumbs use nirmalkatariya.com's per-flavour surfaces. */
   --scroll-thumb: var(--ctp-overlay0);
-  --scroll-thumb-hover: var(--ctp-overlay1);
 }
 
-/* Without a stored choice (or without JavaScript) the system preference decides. */
-@media (prefers-color-scheme: dark) {
+/* Without a stored choice (or without JavaScript) the system preference decides. Mocha is for screens:
+   paper is white, so printing always takes Latte. */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="latte"]) {
     /* Catppuccin Mocha */
     color-scheme: dark;
@@ -131,64 +132,65 @@
     --terminal-toolbar: var(--ctp-mantle);
     --book-tint: 20%;
     --scroll-thumb: var(--ctp-surface2);
-    --scroll-thumb-hover: var(--ctp-overlay0);
   }
 }
 
-:root[data-theme="mocha"] {
-  /* Catppuccin Mocha */
-  color-scheme: dark;
-  --ctp-rosewater: #f5e0dc;
-  --ctp-flamingo: #f2cdcd;
-  --ctp-pink: #f5c2e7;
-  --ctp-mauve: #cba6f7;
-  --ctp-red: #f38ba8;
-  --ctp-maroon: #eba0ac;
-  --ctp-peach: #fab387;
-  --ctp-yellow: #f9e2af;
-  --ctp-green: #a6e3a1;
-  --ctp-teal: #94e2d5;
-  --ctp-sky: #89dceb;
-  --ctp-sapphire: #74c7ec;
-  --ctp-blue: #89b4fa;
-  --ctp-lavender: #b4befe;
-  --ctp-text: #cdd6f4;
-  --ctp-subtext1: #bac2de;
-  --ctp-subtext0: #a6adc8;
-  --ctp-overlay2: #9399b2;
-  --ctp-overlay1: #7f849c;
-  --ctp-overlay0: #6c7086;
-  --ctp-surface2: #585b70;
-  --ctp-surface1: #45475a;
-  --ctp-surface0: #313244;
-  --ctp-base: #1e1e2e;
-  --ctp-mantle: #181825;
-  --ctp-crust: #11111b;
+/* The same block again for a stored choice: a test keeps the two equal. */
+@media screen {
+  :root[data-theme="mocha"] {
+    /* Catppuccin Mocha */
+    color-scheme: dark;
+    --ctp-rosewater: #f5e0dc;
+    --ctp-flamingo: #f2cdcd;
+    --ctp-pink: #f5c2e7;
+    --ctp-mauve: #cba6f7;
+    --ctp-red: #f38ba8;
+    --ctp-maroon: #eba0ac;
+    --ctp-peach: #fab387;
+    --ctp-yellow: #f9e2af;
+    --ctp-green: #a6e3a1;
+    --ctp-teal: #94e2d5;
+    --ctp-sky: #89dceb;
+    --ctp-sapphire: #74c7ec;
+    --ctp-blue: #89b4fa;
+    --ctp-lavender: #b4befe;
+    --ctp-text: #cdd6f4;
+    --ctp-subtext1: #bac2de;
+    --ctp-subtext0: #a6adc8;
+    --ctp-overlay2: #9399b2;
+    --ctp-overlay1: #7f849c;
+    --ctp-overlay0: #6c7086;
+    --ctp-surface2: #585b70;
+    --ctp-surface1: #45475a;
+    --ctp-surface0: #313244;
+    --ctp-base: #1e1e2e;
+    --ctp-mantle: #181825;
+    --ctp-crust: #11111b;
 
-  /* Mocha accents are light enough to read as text on every surface as-is. */
-  --tone-mauve: var(--ctp-mauve);
-  --tone-red: var(--ctp-red);
-  --tone-maroon: var(--ctp-maroon);
-  --tone-peach: var(--ctp-peach);
-  --tone-yellow: var(--ctp-yellow);
-  --tone-green: var(--ctp-green);
-  --tone-blue: var(--ctp-blue);
-  --tone-pink: var(--ctp-pink);
-  --tone-teal: var(--ctp-teal);
+    /* Mocha accents are light enough to read as text on every surface as-is. */
+    --tone-mauve: var(--ctp-mauve);
+    --tone-red: var(--ctp-red);
+    --tone-maroon: var(--ctp-maroon);
+    --tone-peach: var(--ctp-peach);
+    --tone-yellow: var(--ctp-yellow);
+    --tone-green: var(--ctp-green);
+    --tone-blue: var(--ctp-blue);
+    --tone-pink: var(--ctp-pink);
+    --tone-teal: var(--ctp-teal);
 
-  --ink: var(--ctp-text);
-  --ink-muted: var(--ctp-subtext0);
-  --ink-soft: var(--ctp-subtext1);
-  --on-accent: var(--ctp-crust);
-  --surface-muted: var(--ctp-surface0);
-  --surface-accent: var(--ctp-surface1);
-  --rule: var(--ctp-surface0);
-  --rule-strong: var(--ctp-surface1);
-  --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
-  --terminal-toolbar: var(--ctp-mantle);
-  --book-tint: 20%;
-  --scroll-thumb: var(--ctp-surface2);
-  --scroll-thumb-hover: var(--ctp-overlay0);
+    --ink: var(--ctp-text);
+    --ink-muted: var(--ctp-subtext0);
+    --ink-soft: var(--ctp-subtext1);
+    --on-accent: var(--ctp-crust);
+    --surface-muted: var(--ctp-surface0);
+    --surface-accent: var(--ctp-surface1);
+    --rule: var(--ctp-surface0);
+    --rule-strong: var(--ctp-surface1);
+    --terminal-background: color-mix(in srgb, var(--ctp-crust) 78%, var(--ctp-mantle));
+    --terminal-toolbar: var(--ctp-mantle);
+    --book-tint: 20%;
+    --scroll-thumb: var(--ctp-surface2);
+  }
 }
 
 :root {
@@ -202,8 +204,6 @@
   --foreground: var(--ink);
   --card: var(--ctp-mantle);
   --card-foreground: var(--ink);
-  --popover: var(--ctp-mantle);
-  --popover-foreground: var(--ink);
   --primary: var(--tone-mauve);
   --primary-foreground: var(--on-accent);
   --secondary: var(--surface-muted);
@@ -211,19 +211,12 @@
   --muted: var(--surface-muted);
   --muted-foreground: var(--ink-muted);
   --accent: var(--surface-accent);
-  --accent-foreground: var(--ink);
   --destructive: var(--tone-red);
-  --destructive-foreground: var(--on-accent);
   --border: var(--rule);
   --input: var(--rule-strong);
   --ring: var(--tone-mauve);
-  --warning: var(--tone-yellow);
-  --warning-foreground: var(--on-accent);
   --info: var(--tone-blue);
-  --info-foreground: var(--on-accent);
   --code-inline: var(--tone-peach);
-  --status-negative: var(--tone-red);
-  --status-caution: var(--tone-yellow);
   --status-positive: var(--tone-green);
   /* nirmalkatariya.com is built from square edges and hairline rules. */
   --radius: 0rem;
@@ -233,7 +226,6 @@
   --tone: var(--tone-mauve);
 
   /* Motion tokens and easings shared with nirmalkatariya.com. */
-  --motion-press: 100ms;
   --motion-hover: 220ms;
   --motion-enter: 340ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -248,28 +240,18 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
   --color-code-inline: var(--code-inline);
-  --color-status-negative: var(--status-negative);
-  --color-status-caution: var(--status-caution);
   --color-status-positive: var(--status-positive);
   --color-terminal-background: var(--terminal-background);
   --color-terminal-toolbar: var(--terminal-toolbar);
@@ -277,9 +259,6 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -711,13 +690,78 @@
     text-wrap: pretty;
   }
 
-  /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. */
-  .post-column {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  /* Who wrote it and when run on as one line of text, so a phone needs two lines at most. */
+  .byline {
+    @apply text-[0.9375rem] leading-6 text-muted-foreground;
   }
 
+  .byline > p {
+    display: inline;
+  }
+
+  .byline a {
+    @apply relative font-medium text-foreground underline outline-none focus-visible:ring-3 focus-visible:ring-ring;
+    text-decoration-color: var(--input);
+    text-underline-offset: 0.3em;
+  }
+
+  .byline a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* A 44px target for a finger, without making the line any taller. */
+  .byline a::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem 0;
+  }
+
+  /* Contents on the left, the text beside them. Notes, prose and footer share the text's column. On a
+     narrow page it is a flex column, not a grid, whose rows would keep the contents line from sticking. */
+  .post-column {
+    @apply flex min-w-0 flex-col gap-x-[clamp(2rem,5vw,5rem)] gap-y-3 sm:gap-y-6;
+  }
+
+  /* The closed contents line stays in view under the header, tucked 1px below its rule. */
+  .toc-disclosure {
+    position: sticky;
+    top: calc(var(--site-header-height, 3.5rem) - 1px);
+    z-index: 10;
+    background: var(--background);
+  }
+
+  /* It touches the header, inside the space kept clear below it, and takes that space back: focusing it
+     must not scroll the page. */
   .toc-disclosure > summary {
     column-gap: 0.75rem;
+    scroll-margin-top: -1rem;
+  }
+
+  .toc-disclosure > summary:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The open list lies over the text, so opening and closing it never moves the page, and scrolls inside
+     the screen. Browsers without ::details-content open it in place instead. */
+  .toc-disclosure::details-content {
+    position: absolute;
+    inset: calc(100% + 1px) 0 auto;
+  }
+
+  .toc-menu {
+    max-height: calc(100dvh - var(--site-header-height, 3.5rem) - 4rem);
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  /* Followed sections and focus stop below that line too. Firefox scrolls to a section followed from another
+     page before it has restyled <html> or measured containers, so the line's height belongs to the targets,
+     under a media query: the width where the rail replaces the line, plus the gutters. */
+  @media (width < 63.5rem) {
+    .toc-disclosure ~ div :is(h2, h3, h4, a, button, [tabindex]) {
+      scroll-margin-top: 2.875rem;
+    }
   }
 
   .toc-rail {
@@ -726,6 +770,7 @@
 
   @container page (min-width: 59rem) {
     .post-column {
+      display: grid;
       grid-template-columns: 15rem minmax(0, 45rem);
       align-items: start;
     }
@@ -767,8 +812,17 @@
     transition: translate 0.45s var(--ease-out-expo), height 0.45s var(--ease-out-expo);
   }
 
+  /* High contrast repaints backgrounds in the page colour, which would leave a gap at the current section. */
+  @media (forced-colors: active) {
+    .toc-list::before {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+
+  /* The ring sits inside the link: both lists clip whatever reaches past their edges. */
   .toc-link {
-    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring;
+    @apply block py-1.5 pl-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset;
     transition: color 0.2s ease;
   }
 
@@ -778,6 +832,20 @@
 
   .toc-link[aria-current="location"] {
     @apply text-foreground;
+  }
+
+  /* The panels an article opens over itself: the link to copy by hand, and an enlarged picture. */
+  .article-dialog {
+    @apply m-auto border bg-background text-foreground;
+  }
+
+  /* The same deep scrim as the portfolio's menu, so the panel lifts off the page in either flavour. */
+  .article-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-crust) 80%, transparent);
+  }
+
+  [data-theme="latte"] .article-dialog::backdrop {
+    background: color-mix(in oklab, var(--ctp-text) 44%, transparent);
   }
 
   /* Older/Newer: the notes either side, each with its spine on the edge it opens from. */
@@ -1184,8 +1252,20 @@
     @apply grid gap-3;
   }
 
-  .article-prose img {
-    @apply h-auto max-w-full rounded-lg border bg-card;
+  /* Latte's mantle in both themes: photographs cover it, and dark logos drawn on nothing need it. */
+  .article-prose img,
+  .image-dialog img {
+    @apply h-auto max-w-full rounded-lg border;
+    background: #e6e9ef;
+  }
+
+  /* A picture shown well below its own size opens at that size (ImageDialog.astro). */
+  .image-zoom {
+    @apply relative block w-fit max-w-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-ring;
+  }
+
+  .image-zoom > svg {
+    @apply absolute right-2 bottom-2 size-7 border bg-background p-1.5 text-foreground print:hidden;
   }
 
   .article-prose figcaption,
@@ -1227,7 +1307,7 @@
     --pf-text-secondary: var(--ink-soft);
     --pf-text-muted: var(--muted-foreground);
     --pf-background: var(--card);
-    --pf-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+    --pf-border: color-mix(in srgb, var(--foreground) 60%, var(--card));
     --pf-border-focus: var(--primary);
     --pf-skeleton: var(--muted);
     --pf-skeleton-shine: var(--accent);
@@ -1265,6 +1345,7 @@
 
   .pagefind-ui .pf-input-clear {
     @apply text-sm font-medium;
+    font-family: var(--pf-font);
     min-width: 3.5rem;
     inset-inline-end: 0.25rem;
     border-radius: var(--radius);
@@ -1323,17 +1404,27 @@
     color: var(--muted-foreground);
   }
 
+  /* The words searched for have to be seen, wherever in the excerpt they are. */
+  .pagefind-ui .pf-result-excerpt:has(mark) {
+    display: block;
+  }
+
   .pagefind-ui .pf-result-meta {
     @apply text-[0.9375rem] leading-6 text-muted-foreground;
   }
 
-  /* Topics to try stand in until there is a query. */
-  #article-search:has(input:not(:placeholder-shown)) + .search-topics {
+  /* Topics to try stand in until there is a query, and again when it finds nothing. */
+  #article-search:not([data-empty]):has(input:not(:placeholder-shown)) + .search-topics {
     display: none;
   }
 
   .pagefind-ui .pf-summary {
     @apply text-base leading-6 text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .pagefind-ui .search-retry {
+    @apply inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring;
   }
 
   .pagefind-ui :is(.pf-result-card, .pf-result-content, .pf-result-excerpt, .pf-result-meta),
@@ -1352,6 +1443,52 @@
   pagefind-summary,
   pagefind-results {
     display: block;
+  }
+}
+
+/* Expressive Code resets everything inside a block, from outside the layers, so its commands need this again. */
+.article-prose .expressive-code :is(pre, code, span) {
+  font-variant-ligatures: none;
+}
+
+/* High-contrast mode removes box shadows, which draw most focus rings here. An outline stays. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  /* The line under the current page is a background, which this mode removes. Search's box is transparent
+     elsewhere, which this mode does not keep. */
+  .site-nav-underline {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .site-nav-search:not([aria-current="page"])::before {
+    border-color: Canvas;
+  }
+
+  /* Both contents lists scroll, which would clip the sides, and the contents line touches the header. */
+  [data-toc-link]:focus-visible,
+  .toc-disclosure > summary:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+/* The quiet rules under links reach 3:1 for people who ask for more contrast. */
+@media (prefers-contrast: more) {
+  :root {
+    --input: var(--muted-foreground);
+  }
+
+  .tone-ground {
+    --input: var(--foreground);
+  }
+
+  .footer-link,
+  .article-prose a {
+    text-decoration-color: currentColor;
   }
 }
 
@@ -1419,10 +1556,6 @@ main:has(> article > .note-cover) {
   .fold[open]::details-content {
     height: auto;
     opacity: 1;
-  }
-
-  .fold[data-instant]::details-content {
-    transition: none;
   }
 
   /* The note being followed, as marked by src/lib/note-transition.ts: its picture grows into the cover of

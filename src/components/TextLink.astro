@@ -3,7 +3,8 @@ import { ArrowUpRightIcon } from 'lucide-react';
 
 /**
  * An action in words, underlined in sentence case as on the sister sites. Links that leave the site
- * end in Lucide's ArrowUpRight and say so to screen readers.
+ * end in Lucide's ArrowUpRight and say so to screen readers. The browser opens a feed itself: one that
+ * downloads it would leave the router's "Loading page…" behind.
  */
 interface Props {
   href: string;
@@ -13,7 +14,13 @@ interface Props {
 const { href, external = false } = Astro.props;
 ---
 
-<a class="text-link" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+<a
+  class="text-link"
+  href={href}
+  target={external ? '_blank' : undefined}
+  rel={external ? 'noopener noreferrer' : undefined}
+  data-astro-reload={href.endsWith('.xml') ? '' : undefined}
+>
   <span><slot />{external && <span class="sr-only"> (opens in a new tab)</span>}</span>
   {external && <ArrowUpRightIcon className="external-icon -ml-0.5" size={14} strokeWidth={2} aria-hidden="true" />}
 </a>

@@ -1,0 +1,158 @@
+/* Paper: the page's own words and pictures in Latte ink on white. Nothing may rely on a background,
+   which browsers leave out unless asked. Outside the layers, so these rules win over the screen's. */
+@media print {
+  html:root {
+    --background: #fff;
+    --card: #fff;
+    --terminal-background: #fff;
+    --terminal-toolbar: #fff;
+  }
+
+  /* Colours change with the paper at once, rather than fading from the theme on the screen. */
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Ways around the site and controls do nothing on paper. */
+  .skip-link,
+  .site-header,
+  #main-content ~ footer,
+  #main-content nav,
+  .toc-disclosure,
+  dialog,
+  [data-share-control],
+  [data-feed-copy],
+  .expressive-code .copy,
+  .inside-look {
+    display: none !important;
+  }
+
+  /* Plain blocks break across pages. Grids and full-height columns overlap or leave blank pages. */
+  body,
+  #top {
+    min-height: 0;
+  }
+
+  #top,
+  #main-content,
+  #main-content > article,
+  .post-column,
+  .post-column > div,
+  .article-prose :is(ul, ol, figure) {
+    display: block;
+  }
+
+  #main-content {
+    padding: 0;
+  }
+
+  #main-content > * + *,
+  #main-content > article > * + *,
+  .post-column > div > * + * {
+    margin-block-start: 1.5rem;
+  }
+
+  .article-prose li + li,
+  .article-prose figcaption {
+    margin-block-start: 0.5rem;
+  }
+
+  /* The note's edge is a border here, so it prints without backgrounds. */
+  .note-cover {
+    border-inline-start: 0.5rem solid var(--tone);
+    padding-block: 0;
+    padding-inline-start: 1rem;
+  }
+
+  .note-cover::before {
+    display: none;
+  }
+
+  .full-bleed {
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Words that are light on a solid colour turn to ink. */
+  .tone-ground {
+    --foreground: var(--ink);
+    --muted-foreground: var(--ink-muted);
+    --primary: var(--tone-mauve);
+    --input: var(--rule-strong);
+    --border: var(--rule);
+    color: var(--ink);
+  }
+
+  [class*="group/button"],
+  .terminal-status-session {
+    background: none;
+    color: var(--ink);
+  }
+
+  [class*="group/button"] {
+    border-color: var(--rule-strong);
+  }
+
+  /* Expressive Code picks its colours by theme; --0 holds each word's Latte one. */
+  .expressive-code {
+    --ec-codeFg: var(--ink) !important;
+  }
+
+  .expressive-code :is(.frame, .header, .title, pre, code) {
+    background: none !important;
+  }
+
+  .expressive-code .ec-line span[style^="--"] {
+    color: var(--0, inherit) !important;
+  }
+
+  .article-prose .table-scroll {
+    overflow: visible;
+    background: none;
+  }
+
+  .article-prose th {
+    white-space: normal;
+  }
+
+  /* A picture keeps its size, but leaves room for the words around it: a tall one shrinks inside its box. */
+  .article-prose img {
+    max-height: 12cm;
+    border: 0;
+    background: none;
+    object-fit: contain;
+    object-position: left;
+  }
+
+  img,
+  figure,
+  pre,
+  tr,
+  blockquote,
+  .expressive-code,
+  .post-row,
+  .shelf li {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  /* A picture keeps its caption. */
+  .article-prose p:has(+ p > .image-caption) {
+    break-after: avoid;
+  }
+
+  p,
+  li {
+    orphans: 3;
+    widows: 3;
+  }
+}
