@@ -5,7 +5,8 @@ import { haptic } from '@/lib/haptics';
  * on <html> is "latte" or "mocha", and an explicit choice is stored under the
  * "theme" localStorage key. The inline script in BaseLayout.astro applies it before
  * first paint; this module keeps it applied across client-side navigation,
- * follows live system changes while no choice is stored, and drives the header toggle.
+ * follows live system changes while no choice is stored and choices made in other tabs, and drives the
+ * header toggle.
  */
 export type Theme = 'latte' | 'mocha';
 
@@ -129,8 +130,15 @@ export function initTheme(): void {
   // ClientRouter copies the incoming page's <html> attributes, which carry no theme.
   document.addEventListener('astro:before-swap', (event) => applyTheme(currentTheme(), event.newDocument));
 
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-    if (!storedTheme()) setTheme(event.matches ? 'mocha' : 'latte', null, false);
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const systemTheme = () => (systemDark.matches ? 'mocha' : 'latte');
+  systemDark.addEventListener('change', () => {
+    if (!storedTheme()) setTheme(systemTheme(), null, false);
+  });
+
+  // Another tab changed the choice, or cleared storage (a null key).
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'theme' || event.key === null) setTheme(storedTheme() ?? systemTheme(), null, false);
   });
 
   // Delegated so the toggle in each swapped-in header works without rebinding.
