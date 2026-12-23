@@ -13,7 +13,7 @@ originalUrl: "https://medium.com/@katariya_nirmal/features-that-are-nice-to-have
 mediumId: "9086c977099d"
 archived: true
 ---
-There are many useful features that are not available in all smartphones, especially cheap (budget) smartphones, like eSIM, HDR playback, ARCore, etc. Let’s talk about four of them.
+There are many useful features that are not available in all the smartphones especially cheap ( Budget Smartphone ) like eSIM, HDR playback, AR Core etc. Let’s talk about 4 of them.
 
 ## eSIM
 
@@ -27,7 +27,7 @@ One of the main advantages of eSIM is that it enables users to change operators 
 
 While eSIM devices could be highly beneficial for mass-produced devices, they are not without their flaws. The first problem that needs to be addressed is the transfer of the credentials into a different device. SIM cards are designed to not be easily copied and not to be remotely accessed. This means that, if a user’s phone breaks and they want to transfer their details to a new phone, they only need to physically transfer the SIM, itself.
 
-## ARCore
+## ARcore
 
 ![ARCore logo](./image-02.jpeg)
 

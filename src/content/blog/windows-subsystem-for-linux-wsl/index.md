@@ -103,7 +103,7 @@ But on the other hand WSL is very easy to use and doesn’t need additional proc
 
 We think WSL is not fast as compared to native Ubuntu but this is a myth. Comparing WSL 2 and Windows 10 in GEEKBENCH 5 benchmark test. Both have very [similar scores](https://browser.geekbench.com/v5/cpu/compare/2380105?baseline=2380066).
 
-## What’s Next?
+## What next ?
 
 1.  WSL will support GPU Compute workflows so users can do ML related work in WSL
 2.  WSL will add Linux GUI support

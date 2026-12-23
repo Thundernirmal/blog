@@ -19,19 +19,19 @@ I have never been into cryptocurrency because I knew one thing that it increased
 
 <span class="image-caption">Photo by <a href="https://unsplash.com/@jievani">Jievani Weerasinghe</a> on&nbsp;<a href="https://unsplash.com/">Unsplash</a></span>
 
-## Cryptocurrency Is Decentralized
+## Cryptocurrency is decentralized
 
 This is the biggest argument that sells Cryptocurrency, that it is decentralized and the government or big companies don’t have control over it. But as a computer science student, I always had questions like if I write some software, its control will always be in my hands. Cryptocurrency depends on a blockchain network, let’s say ethereum (some software created by someone). Now, do you see contradictions? The creator always has more control. There are many scams that reflect this point like Squid Game Crypto Scam\[1\].
 
-## NFTs: The Future of Art
+## NFTs the art future
 
 Buying art with crypto tokens is a new way of promoting Cryptocurrency. These schemes around crypto tokens cannot create or destroy actual dollars, they can only shift them around. If you sell your crypto and make a profit in dollars, it’s only because someone else bought it at a higher price than you did. And then they expect to do the same and so on and so on ad infinitum. Every dollar that comes out of cryptocurrency needs to come from a later investor putting a dollar in. Crypto investments cannot be anything but a zero-sum game and many are actually massively negative sums. In order to presume crypto investment functions as a store of value, we simultaneously need to suppose an infinite chain of greater fools who keep buying these assets at any irrational price into the future forever\[2\].
 
-## F\*\*king Metaverse
+## F\*\*king metaverse
 
 Arguments like you will be able to sell NFTs and showcase them in the metaverse are just ridiculous. Dude just play Minecraft and put the damn things in painting in your Minecraft home, it’s your metaverse. As a person who plays games a lot, this metaverse thing is just another game.
 
-## Making People’s Lives More Miserable
+## Making people’s life more miserable
 
 If you watch TV and YouTube, Cryptocurrency is everywhere and because of that these scams are increasing rapidly. But the biggest problem is It created one of the biggest electronics shortages in the history of humans. The world has limited resources. Because of the Cryptocurrency boom, more people are investing in it and it is creating more demands, in consequence, Cryptocurrency miners get more profits. Let’s say I have a mining rig, I was getting X amount of profit last month and I get Y amount more this month. I will put Y amount buying more mining tech. This includes components like GPUs, Motherboards, CPUs, Power supplies, and electricity. These all things have fundamental parts like capacitors, resistors, inductors, and ICs. So these things have high demands which lead to a shortage of these fundamental parts which leads to the high prices of electronics from mobile to TVs, Cars to Medical instruments.
 

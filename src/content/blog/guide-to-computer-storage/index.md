@@ -13,7 +13,7 @@ originalUrl: "https://medium.com/@katariya_nirmal/guide-to-computer-storage-1577
 mediumId: "157790959c08"
 archived: true
 ---
-## Types of Storage by Hardware
+## Type of storage by hardware
 
 ### A) Magnetic storage devices
 
@@ -25,16 +25,16 @@ archived: true
 
 - Blu-ray disc
 - CD-ROM disc
-- DVD-R, DVD+R, DVD-RW, and DVD+RW disc
+- DVD-R, DVD+R, DVD-RW, and DVD+RW disc.
 
 ### C) Flash memory devices
 
-- USB flash drive, jump drive, or thumb drive
+- USB flash drive, jump drive, or thumb drive.
 - Memory card
 
 We don’t talk more about this.
 
-## Types of Storage by Interface Protocol
+## Type of storage by interface protocol
 
 ### A) NVMe
 
@@ -82,7 +82,7 @@ You can learn more about SAS at
 
 [https://en.wikipedia.org/wiki/Serial\_Attached\_SCSI](https://en.wikipedia.org/wiki/Serial_Attached_SCSI)
 
-## What Normal Computer Users Need to Know
+## What normal computer users need to know ?
 
 Nowadays, There are many terms like Hard drive, HHD, SSHD, SSD, NVMe, PCIe 4.0, PCIe 3.0 which makes so much confusion when we need to upgrade our PC or Laptops.
 
@@ -98,7 +98,7 @@ Let’s talk about Hard drives. If you buy laptops or PCs , many People recommen
 
 Let’s talk about SSD. There are many cheap SSDs available in the market. Cheap SSDs are DRAM-less. SSDs without DRAM cache have a lower price point than other models. Most of us think SSDs without onboard DRAM are fine, why SSD needs RAM ! But there is a thing whenever your OS wants to fetch something from your SSD like a game you want to play. It needs to know where that data is physically located on the drive in order to know that your SSD keeps a map of sorts that actively tracks where everything is. Most people don’t know this but your SSD has to move your data around quite a bit so that you don’t end up with a situation where some of its flash memory cells wear out faster than the others. It’s a protective strategy called “wear leveling” on most SSDs. This data map is kept on a DRAM chip because DRAM is much much faster than NAND Flash that your SSD uses to store data. Keeping the map on DRAM also results in better performance because it’s faster speed means that the OS won’t need to wait as long as the SSD to locate the desired data. However it is obviously possible to eliminate DRAM entirely and keep this mapping data either on main memory itself or just copy it over to your system RAM after your computer turns on. SSDs without DRAM are much cheaper but cheap does not equate to good value. Sometimes SSDs without DRAM are slower than SSHD or HDD. Many DRAM-less SSDs die sooner.
 
-## Which Storage Is Best for You?
+## Which storage is best for you ?
 
 For Laptops and PCs for boot drive it is recommended to use SSD with DRAM and storing data normal HDD is fine. Do not use DRAM-less SSDs. Mostly SSD with NVMe is fine but you can go with SATA ones.
 
@@ -106,7 +106,7 @@ For NAS( Network-attached storage ) HDD is fine.
 
 For projects with raspberry or any embedded system board HDD is fine. Most people think that SSDs give more performance but it’s not ture because these types of computers use USB interfaces which are slower as compared to NVMe or SATA.
 
-## How Do You Know Which SSD Has DRAM?
+## How do you know which SSD has DRAM ?
 
 If only manufacturers actually provided technical specs instead of that garbage they call technical specs. PCPartpicker lists the cache in their storage pages. This could help you find what you are looking for easier.
 
