@@ -1,15 +1,15 @@
 # Plan: fix the production review findings
 
-A review of <https://blog.nirmalkatariya.com/> on 2026-12-23, at commit `6a71886`, found 74 issues. This plan covers all of them. It is written so that most of the work can be done by subagents at the same time, and it stands on its own: the review's working notes were temporary.
+A review of <https://blog.nirmalkatariya.com/> on 2026-12-23, at commit `6a71886`, found 74 issues. This plan gives each one a fix, an owner decision, or a reason to leave it. It is written so that most of the work can be done by subagents at the same time, and it stands on its own: the review's working notes were temporary.
 
 IDs such as `DESK-1` name the finding. [Section 9](#9-coverage) maps every ID to a package or an owner decision.
 
-**Status:** proposed. Nothing here is implemented yet.
+**Status:** proposed. Nothing here is implemented yet. Updated on 2026-12-23 with the owner's decisions: the articles stay as they are on Medium, and Cloudflare Web Analytics stays on.
 
 ## 1. Outcome
 
 - The home shelf, search, keyboard focus and printing work for everyone who uses them.
-- Nobody follows wrong or outdated advice without being told.
+- The articles stay one-to-one copies of the Medium originals. The site around them says so, and says how old they are.
 - A broken build or a bad post cannot reach production unnoticed.
 - The design keeps its character. Lighthouse stays at 95+ for performance and 100 elsewhere.
 
@@ -18,14 +18,13 @@ IDs such as `DESK-1` name the finding. [Section 9](#9-coverage) maps every ID to
 ```text
 F0 Foundation ──► PR 0 (main)
       │
-      ├─ PR 1  UI                  U1  U2  U3  U4  U5      five agents, parallel
-      ├─ PR 2  Model and tooling   M1  T1                  two agents, parallel
-      └─ PR 3  Content             C1  C2  C3  C4  C5      five agents, parallel; merged last
+      ├─ PR 1  UI                  U1  U2  U3  U4  U5  P1     six agents, parallel
+      └─ PR 2  Model and tooling   M1  T1                     two agents, parallel
 ```
 
-After F0, all twelve packages can start at once. Each owns its files, so none waits for another. PR 1 and PR 2 can merge in either order. PR 3 merges last: its update notes show only once U4 is in, and its tags need M1's icons.
+After F0, all eight packages can start at once. Each owns its files, so none waits for another. PR 1 and PR 2 can merge in either order.
 
-**Merging publishes the site**, because Cloudflare deploys `main`. Only the owner merges PR 0 to PR 3, or says so for each one. Approving PR 3 covers the wording, the credits and the removed tag addresses.
+**Merging publishes the site**, because Cloudflare deploys `main`. Only the owner merges a PR, or says so for each one.
 
 | Package | Issues | Size | Needs a browser |
 |---|---|---|---|
@@ -33,36 +32,74 @@ After F0, all twelve packages can start at once. Each owns its files, so none wa
 | U1 Home and shelf | DESK-1, 6, 8; APP-2, 11; A11Y-4, 5, 6, 7, 10; CON-12 | L | yes |
 | U2 Search | DESK-2, 9; MOB-2, 3, 8, 9; CON-15; APP-1, 9; A11Y-6, 8 | L | yes |
 | U3 Focus, contrast, print | A11Y-1, 2, 8; APP-3, 12; DESK-3; OPS-13 | M | yes |
-| U4 Article page | MOB-1, 4, 5, 6, 9; CON-4; APP-6, 7; DESK-7, 9; A11Y-6, 7, 9; OPS-4 | L | yes |
+| U4 Article page | MOB-1, 4, 5, 6, 9; CON-4; APP-6, 7; DESK-7, 9; A11Y-6, 7, 9; OPS-4; CON-7 | L | yes |
 | U5 Header and navigation | DESK-4, 5, 7; A11Y-3; APP-8, 10, 12 | M | yes |
-| M1 Content model, lists, feeds | APP-4, 5, 11, 12; OPS-4, 5, 8, 9, 10; DESK-6; CON-19 | L | some |
-| T1 Tooling, CI, docs | OPS-1, 2, 4, 5, 6, 7, 11, 12, 14; CON-4, 6 | M | to draw the card |
-| C1 WSL article | CON-1, 3, 8, 10, 14, 16, 17, 18, 19; MOB-5 | M | no |
-| C2 Storage article | CON-2, 3, 7, 16, 17, 18, 19; MOB-7 | M | no |
-| C3 Crypto article | CON-3, 11, 16, 17, 19 | S | no |
-| C4 Mobile article | CON-3, 5, 6, 9, 16, 17, 18, 19 | S | no |
-| C5 About, 404, redirects | CON-12, 13, 19; MOB-9 | S | no |
+| M1 Content model, lists, feeds | APP-4, 5, 11, 12; OPS-4, 5, 8, 9, 10; DESK-6 | L | some |
+| T1 Tooling, CI, docs | OPS-1, 2, 3, 4, 5, 6, 11, 12, 14; CON-6 | M | to draw the card |
+| P1 About and 404 | CON-12, 13; MOB-9; OPS-3, 8 | S | some |
 
-If agents are limited, start U1, U2, C1 and C2. They hold the findings that send people to the wrong place or give them wrong advice.
+If agents are limited, start U1, U2 and U3. They hold the findings that affect people most.
 
 ## 3. Owner decisions
 
-Work proceeds on the default. The four marked **blocking** wait for an answer, but hold up only the item named.
+**Decided**
+
+| # | Decision |
+|---|---|
+| D1 | Cloudflare Web Analytics stays on (OPS-3). T1 records it in `SPEC.md`; P1 adds a line to About. |
+| D2 | Articles are one-to-one copies of Medium and are not edited. This covers wording, tags, quotations, code samples and layout. See [Left as they are](#left-as-they-are). |
+
+**Open.** Work goes ahead on the default.
 
 | # | Decision | Default |
 |---|---|---|
-| D1 **blocking** | Is Cloudflare Web Analytics meant to be on? `SPEC.md` sections 4 and 12.5 rule it out, and the site does not mention it. (OPS-3) | None. Either switch it off in Cloudflare, or record the decision in `SPEC.md` and add a line to About. |
-| D2 **blocking** | Wording of article corrections and credits (C1 to C5) | Agents draft; the owner approves PR 3 before it merges. |
-| D3 **blocking** | GitHub settings: required checks, Dependabot alerts, secret scanning (OPS-1, OPS-7) | The owner changes them, or authorises an agent by name. |
-| D4 **blocking** | Do the four Medium originals set their canonical link to this site? Medium blocks automated checks. | The owner checks each story's settings. |
+| D3 | GitHub settings (OPS-1, OPS-7). Not needed for the site to work. Requiring CI to pass before a merge is worth the one change, since a merge publishes the site. Dependabot and secret scanning add little here. | No change. Only the owner changes settings. |
+| D4 | Which copy search engines should treat as the original. The same text is on Medium and here, so they pick one. In each Medium story's settings, a canonical link can name this site; `SPEC.md` 10.3 planned that. | No change. Only the author can set it. |
 | D5 | Contact on About (CON-13) | An "Email" link to the address the portfolio already publishes, and "Spotted a mistake? Tell me." |
 | D6 | How home explains the gap since the newest post (CON-12) | Say what is there and where it came from, with no promise of new posts. |
 | D7 | Phone Home mark, a mauve ">" shared by all three sites (MOB-1) | Keep it here and add a byline to articles. Propose a clearer mark for all three sites separately. |
 | D8 | Shelf books move as others open (A11Y-4) | Keep the shelf; add a short delay before a book opens. |
 | D9 | Contents list scrolls away on phones (MOB-4) | Keep the closed one-line list in view under the header. |
 | D10 | Section names such as "F\*\*king Metaverse" on home (CON-20) | Leave them. It is the author's voice, and a matter of taste. |
-| D11 | Tags (CON-19) | Trim 17 to 8; see [C5](#c5-about-404-and-redirects). |
+| D11 | The blog already differs from Medium in 12 places; see [Differences today](#differences-today). Put Medium's wording back, or leave them? | Leave them. |
 | D12 | Full articles in the RSS feed (OPS-8) | Keep summaries, as `SPEC.md` 12.4 says. |
+
+### Left as they are
+
+These findings are about the articles themselves, so D2 closes them without a change:
+
+| Findings | About |
+|---|---|
+| CON-1, 2, 8, 9, 10, 11 | Advice and claims that need a correction or have aged |
+| CON-3 | How other sources are quoted |
+| CON-5, 17, 18; MOB-7 | A misprinted fraction, typos, list and link formatting, one very long paragraph |
+| CON-14 | Code samples that include the prompt and the output |
+| CON-16 | Picture descriptions. These are the blog's own, as Medium has none, but they live in the article files. |
+| CON-19 | Tags, which match Medium's |
+| CON-20 | Section names on home (D10) |
+
+The age note above each article (CON-4, in U4) is then the only warning a reader gets, so it has to be clear.
+
+### Differences today
+
+Compared with the Medium feed on 2026-12-23, titles, tags and body text match, apart from bullets that lost a closing full stop. These differ:
+
+| Article | Medium | Blog |
+|---|---|---|
+| WSL | What next ? | What’s Next? |
+| Crypto | Cryptocurrency is decentralized | Cryptocurrency Is Decentralized |
+| Crypto | NFTs the art future | NFTs: The Future of Art |
+| Crypto | F\*\*king metaverse | F\*\*king Metaverse |
+| Crypto | Making people’s life more miserable | Making People’s Lives More Miserable |
+| Storage | Type of storage by hardware | Types of Storage by Hardware |
+| Storage | Type of storage by interface protocol | Types of Storage by Interface Protocol |
+| Storage | What normal computer users need to know ? | What Normal Computer Users Need to Know |
+| Storage | Which storage is best for you ? | Which Storage Is Best for You? |
+| Storage | How do you know which SSD has DRAM ? | How Do You Know Which SSD Has DRAM? |
+| Mobile | ARcore | ARCore |
+| Mobile | There are many useful features that are not available in all the smartphones especially cheap ( Budget Smartphone ) like eSIM, HDR playback, AR Core etc. Let’s talk about 4 of them. | There are many useful features that are not available in all smartphones, especially cheap (budget) smartphones, like eSIM, HDR playback, ARCore, etc. Let’s talk about four of them. |
+
+Heading levels differ as well. Medium sets "Measure App", "Playground AR Stickers" and "Applications" one level below the feature they belong to; the importer made them equal (CON-6). Putting headings back changes the addresses of those sections, so old links to them would open at the top of the article.
 
 ## 4. Rules for every agent
 
@@ -70,7 +107,7 @@ Give each agent this section, its own package, and the F0 contracts.
 
 1. **Start.** Read `AGENTS.md`. Work in your own worktree, on the branch named in your package, created from `main` after PR 0 has merged. Run `npm ci` there. Do not symlink `node_modules` from elsewhere: the Astro build fails with "No cached compile metadata found".
 2. **Reproduce first.** Show that the problem exists before changing anything. If it does not reproduce, report that and stop work on that item.
-3. **Stay in your files.** Edit only what your package lists. If you need a change elsewhere, put it in your report for the integrator.
+3. **Stay in your files.** Edit only what your package lists. **Nobody edits `src/content/blog/`:** `git diff main -- src/content/blog` must be empty. If you need a change elsewhere, put it in your report for the integrator.
 4. **Test on your own port.** Playwright reuses whatever server already answers on its port, so two worktrees on the default port would test each other's build. Always run:
    `PORT=<yours> npx playwright test --workers=2 --output=test-results/<package>`
    Add `PLAYWRIGHT_ALL_BROWSERS=1` where WebKit matters, as for U2 and U4.
@@ -81,7 +118,7 @@ Give each agent this section, its own package, and the F0 contracts.
 9. **Do not** push, open a PR, change repository or Cloudflare settings, or edit `AGENTS.md`. Commit to your branch with a short imperative subject.
 10. **Report** in under 300 words: IDs done, IDs not done and why, tests added, before and after evidence, requests for other packages, and anything you could not verify.
 
-**Machine limits.** Match the number of agents to the machine. Without `--workers`, Playwright takes half the cores for each agent. With 8 cores, run at most four browser-using agents at once; the content packages can run beside them. Ports: U1 4411, U2 4412, U3 4413, U4 4414, U5 4415, M1 4416 and 4417, T1 4418, C1 to C5 4421 to 4425.
+**Machine limits.** Match the number of agents to the machine. Without `--workers`, Playwright takes half the cores for each agent. With 8 cores, run at most four browser-using agents at once. Ports: U1 4411, U2 4412, U3 4413, U4 4414, U5 4415, M1 4416 and 4417, T1 4418, P1 4419.
 
 ### File ownership
 
@@ -96,18 +133,17 @@ Give each agent this section, its own package, and the F0 contracts.
 | `Header.astro`, `Footer.astro`, `BaseLayout.astro`, `TextLink.astro`, `src/lib/theme.ts`, `navigation-status.ts`, new `focus-return.ts` | U5 |
 | `src/content.config.ts`, `src/lib/content.ts`, `src/lib/dates.ts`, `src/pages/blog/**`, `src/pages/tags/**`, `src/pages/rss.xml.ts`, `Pagination.astro`, `TagLink.astro`, `astro.config.mjs`, new `public/feed.css`, new fixture files | M1 |
 | `scripts/**` except M1's fixture script, `.github/**`, `package.json`, `README.md`, `SPEC.md`, `public/*.png`, `public/*.svg` | T1 |
-| One folder each under `src/content/blog/` | C1 to C4 |
-| `src/pages/about.astro`, `src/pages/404.astro`, new `public/_redirects` | C5 |
+| `src/content/blog/**` | nobody |
+| `src/pages/about.astro`, `src/pages/404.astro`, new `public/_redirects` | P1 |
 | `AGENTS.md` | integrator |
 
 ## 5. F0: Foundation
 
 One agent, before everything else. Branch `fix/review-f0-foundation`. The apostrophe is the only visible change.
 
-1. **`updateNote`** in `src/content.config.ts`: optional string, 1 to 90 characters, so that it fits a phone. It is a short sentence on what has changed since the article was written. U4 shows it; C1 to C4 fill it in (CON-4).
-2. **`countWords`** in `src/lib/reading-time.ts`: export the existing cleaned count. U1 uses it for spine heights.
-3. **The site's name**: use a curly apostrophe, like every other title (DESK-9), in `SITE.name` and `SITE.homeTitle` in `src/config.ts`, and where it is typed out in `search.astro:23` and `blog/index.astro:16`. Remove the unused `shortName` (APP-12). Update the four tests that use the straight one: `site.spec.ts` lines 186, 658 and 1094, and `site-consistency.spec.ts` line 389.
-4. **`package.json`**: add `"test:fixture": "node scripts/build-fixture.mjs"`. M1 writes the script.
+1. **`countWords`** in `src/lib/reading-time.ts`: export the existing cleaned count. U1 uses it for spine heights.
+2. **The site's name**: use a curly apostrophe, like every other title (DESK-9), in `SITE.name` and `SITE.homeTitle` in `src/config.ts`, and where it is typed out in `search.astro:23` and `blog/index.astro:16`. Remove the unused `shortName` (APP-12). Update the four tests that use the straight one: `site.spec.ts` lines 186, 658 and 1094, and `site-consistency.spec.ts` line 389.
+3. **`package.json`**: add `"test:fixture": "node scripts/build-fixture.mjs"`. M1 writes the script.
 
 **Done when** the full suite passes and nothing else has changed on the page.
 
@@ -219,7 +255,8 @@ Branch `fix/review-u4-article`.
 | Issue | Problem | Change | Accept when |
 |---|---|---|---|
 | MOB-1 | On phones an article names nobody until the footer. | A line "By Nirmal Katariya", linked to About, on the same line as the date but outside `[data-post-meta]`, which listings share. A line of its own breaks the 540px limit below. | Visible on the first phone screen. |
-| CON-4 | "Some details may have changed. Read it on Medium" is vague, and leads to the same old text. | Show `updateNote` when set, else today's sentence. Move the link to the end of the article, beside the tags, as "First published on Medium". | Correct with and without the field. |
+| CON-4 | "Some details may have changed. Read it on Medium" is vague, and sounds as if Medium has a newer version. | Same note for every article, built from its year: "Written in 2020 and kept as published on Medium. Some details are out of date." Move the link to the end of the article, beside the tags, as "First published on Medium". | Shown on all four, with the right year. |
+| CON-7 | The NVMe logo is black on a clear background, so it disappears in the dark theme. | A light ground behind article images in the dark theme. Photographs cover it; clear logos stand on it. The picture file is not touched. | Look at all 18 article images in both themes. |
 | DESK-7 | That link has the arrow but opens in the same tab. | Rule: the arrow means a new tab. Open it in one, with the hidden note `TextLink` uses. | Every link with the arrow opens a new tab. |
 | MOB-9 | It is 18px high. | In its new place, give it a 44px target on touch screens. | Measured. |
 | MOB-4 | The contents list is gone after the first of ten screens. | Per D9, keep the closed line stuck below the header on phones. The open list scrolls inside the screen. Add the line's height to `scroll-padding-top`, or headings land under it: set it on `html:has(.toc-disclosure)` in your region, which beats the rule in `base`. Show no section name until the first heading has passed. | Every contents link lands clear of both bars at 320, 390 and landscape. Focus is never hidden. |
@@ -232,7 +269,7 @@ Branch `fix/review-u4-article`.
 | DESK-9 | Share copies the last section's `#anchor`. | Share the canonical address. | Test with a hash in the address. |
 | A11Y-6 | Share does nothing without JavaScript. | Hide it with `html:not([data-theme])`. | JavaScript off. |
 
-**Watch:** `site.spec.ts:957` needs the text to start within 540px at 320px wide. It starts at 509px today. The byline on the date line and a 90-character note bring it to 529px (measured in Chromium and WebKit), so there is little to spare. Test it on the mobile article, which has the longest header, with a note of full length: the real notes arrive only in PR 3.
+**Watch:** `site.spec.ts:957` needs the text to start within 540px at 320px wide. It starts at 509px today. The byline on the date line and a 90-character note bring it to 529px (measured in Chromium and WebKit), so there is little to spare. The mobile article has the longest header.
 
 Also add tests for the code copy button and for native sharing, which have none (OPS-4).
 
@@ -262,15 +299,14 @@ Branch `fix/review-m1-model`.
 
 | Issue | Problem | Change | Accept when |
 |---|---|---|---|
-| APP-4 | An empty date becomes 1970. Two posts with one slug: one disappears. A tag with "/" stops the build without naming the post. Any text is accepted as a slug. Drafts cannot be previewed. | Refuse empty and invalid dates. Require lowercase kebab-case slugs and safe tags. Stop on duplicate slugs with `prerenderConflictBehavior: 'error'` in `astro.config.mjs`, which names both files. A check in `getPublishedPosts` comes too late: the loader has already dropped one. Show drafts when `import.meta.env.DEV`. Print a build warning for a future date. | Each case has a fixture that fails, or passes, with a message that names the file. |
+| APP-4 | An empty date becomes 1970. Two posts with one slug: one disappears. A tag with "/" stops the build without naming the post. Any text is accepted as a slug. Drafts cannot be previewed. | Refuse empty and invalid dates. Require lowercase kebab-case slugs and safe tags; everything published today must still pass. Stop on duplicate slugs with `prerenderConflictBehavior: 'error'` in `astro.config.mjs`, which names both files. A check in `getPublishedPosts` comes too late: the loader has already dropped one. Show drafts when `import.meta.env.DEV`. Print a build warning for a future date. | Each case has a fixture that fails, or passes, with a message that names the file. |
 | APP-5 | Page numbers push a phone page sideways from about 61 posts. | Show first, current and its neighbours, and last, with gaps marked. | No overflow at 320px with 8 pages. |
 | OPS-4 | Pagination, drafts, the sitemap, canonicals, JSON-LD and internal links have no tests. | `scripts/build-fixture.mjs` copies the repo to a temporary folder, runs `npm ci --prefer-offline` there (about 8 seconds here), replaces the posts with generated ones, builds, and runs `playwright.fixture.config.ts` on its own port. Include 78 posts, a draft, a post with no photo, one with no headings, 20 tags, long titles and duplicate headings. Add an internal link and anchor crawl of the real `dist/` to `build-output.spec.ts`. | `npm run test:fixture` passes, and fails when a draft is leaked on purpose. |
 | OPS-5 | Two new posts without a tone are both mauve, which breaks a test. | Warn at build time when neighbours share a tone, naming both. | Fixture case. |
-| OPS-8 | The feed's `<author>` must be an email address. | Use `dc:creator`, and add `atom:link rel="self"`. Common addresses such as `/feed` and `/rss` are 404; C5 redirects them. | Valid in a feed validator run on the file. |
+| OPS-8 | The feed's `<author>` must be an email address. | Use `dc:creator`, and add `atom:link rel="self"`. Common addresses such as `/feed` and `/rss` are 404; P1 redirects them. | Valid in a feed validator run on the file. |
 | DESK-6 | The feed opens as raw XML. | `public/feed.css` through the `stylesheet` option of `@astrojs/rss`, with a line saying what a feed is. Not XSLT, which browsers are removing. | Readable in Chromium and Firefox. |
 | OPS-9 | The sitemap has no `lastmod` and leaves out indexable tag pages. | Apply `MIN_INDEXABLE_TAG_POSTS` in the filter; set `lastmod` from the post dates. The config cannot read the content collection, so parse the frontmatter there. | Tested against `dist/`. |
 | OPS-10 | Article images load the 1024px file for a 720px column, and the first is lazy. | A rehype plugin sets `sizes` to the column on images in posts, and `loading="eager"` with `fetchpriority="high"` on the first. Tested: Astro keeps all three. | A 1x desktop picks 750w. The first image is eager only if it is near the top of the article. |
-| CON-19 | New tags need icons. | Icons for `linux`, `hardware` and `storage`. Keep the old ones until PR 3 merges. | Tag index looks complete. |
 | APP-11, APP-12 | Emoji-only headings get an empty id. `toIsoDate` is unused. Page slicing and introductions are duplicated. | Fail the build on an empty heading id. Remove or share the rest. | Check and build pass. |
 
 React (APP-12) stays: it only draws icons at build time and visitors load none of it. Removing it is a separate project.
@@ -281,93 +317,34 @@ Branch `fix/review-t1-tooling`.
 
 | Issue | Change | Accept when |
 |---|---|---|
-| OPS-2 | `check-external-links.mjs` collects links from the built HTML, not the 2026-08 import report. It exits 1 on dead links, retries once, and treats 401, 403 and 429 as "check by hand". Run it weekly in a new `.github/workflows/links.yml`, not on pull requests. Write its report to an ignored folder and delete the committed one. | A dead link in a test page makes it fail. Expect it to report the two known dead links until C3 and C4 land. |
+| OPS-2 | `check-external-links.mjs` collects links from the built HTML, not the 2026-08 import report. It exits 1 on dead links, retries once, and treats 401, 403 and 429 as "check by hand". Run it weekly in a new `.github/workflows/links.yml`, not on pull requests. Write its report to an ignored folder and delete the committed one. | A dead link in a test page makes it fail. The two dead links in the articles stay (D2), so list them as known, or it fails every week. |
 | OPS-1 | After a deploy, a short check of the live site: main pages answer 200, an unknown one 404, and search returns an article. Run it with the weekly link check, and by hand. | Passes against production. |
 | OPS-6 | `timeout-minutes: 15` on both CI jobs. | One install took 30 minutes on 2026-12-23. |
 | OPS-4 | A CI job for `npm run test:fixture`. | Green once M1 is merged into the same integration branch. |
-| OPS-7 | `.github/dependabot.yml`: monthly, grouped, for npm and Actions. Alerts are a setting; see D3. | Valid file. |
-| CON-6, OPS-12, CON-4 | `import-medium.mjs`: convert h3 before h4, so h4 does not end up as h2; insert figures with a function, so `$&` in a caption is safe; stop writing `updatedAt` from Medium's last edit. | Tested on a saved feed sample, with no network. |
+| CON-6, OPS-12 | `import-medium.mjs`, for future imports only: convert h3 before h4, so h4 does not end up as h2; insert figures with a function, so `$&` in a caption is safe. Do not run it with `--force`. | Tested on a saved feed sample, with no network. |
 | OPS-12 | `serve-dist.mjs`: answer 400 to `/%` instead of crashing; serve `.jpeg` as an image. | `curl` on both. |
-| OPS-5 | Add `tone`, `heroImage`, `heroAlt` and `updateNote` to the README template. | |
-| OPS-11 | README: Latte and Mocha, the real `scripts/`, a Deployment section with the Cloudflare settings from `SPEC.md` 16. SPEC: no longer "deployment pending"; correct file tree. Leave the analytics lines for D1. | Every command in README runs. |
+| OPS-5 | Add `tone`, `heroImage` and `heroAlt` to the README template. | |
+| OPS-11 | README: Latte and Mocha, the real `scripts/`, a Deployment section with the Cloudflare settings from `SPEC.md` 16. SPEC: no longer "deployment pending"; correct file tree. | Every command in README runs. |
+| OPS-3 | `SPEC.md` sections 4 and 12.5: Cloudflare Web Analytics is on, by the owner's decision, and Cloudflare adds it at delivery, so it is not in `dist/`. | The two sections agree. |
 | OPS-14 | Redraw `og-default.png` from the SVG with Instrument Sans, 1200x630. Make `favicon.png` a square, opaque 180x180. | Look at both files. |
 
-### C1 to C4: Articles
+### P1: About and 404
 
-These agents correct facts. They do not rewrite the author.
-
-- Keep the original text and tone. Fix what is false, and mark what has aged with a dated note beside it: `> **Update, December 2026:** …`.
-- Line numbers are those at `6a71886`. Quotation marks and apostrophes in the articles are curly, which matters when searching.
-- Verify every claim against a primary source on the day, and list the source in the report. Sources found in the review are starting points.
-- Set `updateNote`, 90 characters at most, and `updatedAt` to the real date of the edit.
-- Quoted passages become blockquotes that name and link the source.
-- Do not change existing `##` headings, except as listed. Their addresses are linked from elsewhere.
-- `##` to `###` keeps the address and is safe.
-- Alt text says what the picture shows, not who took it.
-- The report shows each change as before and after, so the owner can approve it quickly (D2).
-
-**C1: WSL**, `fix/review-c1-wsl`
-
-- **CON-1 High.** Above the steps: `wsl --install`, restart, done; the steps below are the 2020 way. Add the missing restart and the Windows build needed. Note the end of support for Ubuntu 20.04 and Windows 10, and today's disk limit. ([Install WSL](https://learn.microsoft.com/windows/wsl/install), [disk space](https://learn.microsoft.com/windows/wsl/disk-space))
-- **CON-14, MOB-5.** Put each command alone in its block, without `PS C:\WINDOWS\system32>`, and the output in another. In the text, use inline code rather than curly quotes.
-- **CON-3.** Quote and credit the passages drawn from other sources at lines 18, 24 and 28, or write them afresh.
-- **CON-8.** The benchmark compares WSL 2 with Windows, not with native Ubuntu. Say so, and add a line on slow file access under `/mnt/c`. The chart's alt text should say the Ubuntu shown is WSL 2.
-- **CON-10.** WSL does not run Android apps. Correct it, and note that the separate Android subsystem has ended. GUI and GPU support have shipped.
-- **CON-16.** The chip pictured is a Microsoft SQ1. **CON-18.** Make the three steps one real list, and the three bold lines that act as headings (78, 82, 90) `###`.
-- **CON-17.** "Power shell" → "PowerShell"; "Server,Debian"; "become very popular" → "has become"; "adobe" → "Adobe". Leave the padded brackets in the heading: they set its address.
-- **CON-19.** Tags: `linux`, `windows`, `wsl`. Keep `wsl`, which Lighthouse tests.
-- **Tests.** `site.spec.ts` 377 and 595 name the five old tags. Read them from `posts.ts` instead.
-
-**C2: Storage**, `fix/review-c2-storage`
-
-- **CON-2 High.** The advice against buying a laptop with an SSD is wrong, and contradicts the article's own conclusion. So is the claim that a hard drive suits a Raspberry Pi as well as an SSD. Correct both. A hybrid drive's flash keeps often-read data, not "memory maps" (line 93). Add a dated note on SSDs without DRAM that borrow system memory, and on NVMe for the Raspberry Pi 5. Mark "Many DRAM-less SSDs die sooner" as unsourced, or remove it.
-- **CON-3.** Quote and credit the descriptions drawn from Wikipedia at lines 45, 49, 63 and 77, or write them afresh.
-- **CON-7.** The NVMe logo is black on a clear background, and disappears in the dark theme. Give the file a light background.
-- **CON-16.** The hard drive is cut in half, not "partially opened" (also in `heroAlt`). The SSD picture labels its DRAM cache; say so.
-- **MOB-7.** Split the 265-word paragraph on DRAM into three or four.
-- **CON-18.** "Q. Why NVMe ?" and the stray "->"; bare addresses as link text.
-- **CON-17.** "ture" → "true"; "always not true"; "it's faster speed" → "its"; "6.0,12"; "raspberry" → "Raspberry Pi"; "We don't talk more about this." The list of flash devices leaves out SSDs.
-- **CON-19.** Tags: `hardware`, `storage`.
-
-**C3: Crypto**, `fix/review-c3-crypto`
-
-- **CON-3.** Set the passage from Stephen Diehl at line 28 as a blockquote with his name, and point reference 2 to the [archived essay](https://web.archive.org/web/20220120/https://www.stephendiehl.com/blog/crypto-absurd.html); the original is gone.
-- **CON-11.** One dated note: the pandemic was the main cause of the chip shortage, and Ethereum stopped mining in September 2022.
-- **CON-16.** Use the `heroAlt` wording for the picture.
-- **CON-17.** "is It created" → "is that it created"; "These all things"; "sometimes became" → "sometimes becomes"; "I have few words"; missing spaces in reference 1.
-- **CON-19.** Tag: `cryptocurrency`.
-
-**C4: Mobile features**, `fix/review-c4-mobile`
-
-- **CON-9.** eSIM makes a stolen phone harder to hide; it does not mean you can "always track" it. Both AR apps have been withdrawn. The statements about brands and updates have aged.
-- **CON-5.** The NFC range at line 62 reads "11/2 in" on the page, and should be 1½ in. The source has a hidden zero-width space and a fraction slash there, so searching for the text will not find it.
-- **CON-6.** "Measure App", "Playground AR Stickers" and "Applications" become `###`. The article then has its four features.
-- **CON-3.** Quote and credit the passages drawn from Wikipedia at lines 24 and 62 to 70. The Google Doc listing the sources no longer exists.
-- **CON-16, CON-18.** Alt text as in C3; six quote boxes that quote nothing; links called "link" and "here"; the bare address at line 78.
-- **CON-17.** "There some companies"; "there also companies"; "You check your device can support"; ".." → ":"; "Features That are" → "Features that are" in the title.
-- **CON-19.** Tags: `android`, `smartphones`, `hardware`.
-- **Tests.** `site.spec.ts` 1249 and 1260 name the old tag and the old "Updated" date. Read both from the post instead.
-
-### C5: About, 404 and redirects
-
-Branch `fix/review-c5-pages`.
+Branch `fix/review-p1-pages`.
 
 - **CON-13.** An "Email" link and a line for corrections (D5). Use the address on the portfolio, no other. Update the test at `site.spec.ts:206`.
-- **CON-12.** One sentence: these notes began on Medium and moved here. Say "straight-through processing" in plainer words, or explain it.
+- **CON-12.** One sentence: these notes began on Medium, and are kept here as they were published. Say "straight-through processing" in plainer words, or explain it.
+- **OPS-3.** One line saying the site counts visits with Cloudflare Web Analytics. Check Cloudflare's current documentation before saying anything about cookies or personal data.
 - **MOB-9.** The 404 terminal shows `/requested/page` to everyone. Show the real path, set as text and never as HTML, shortened if long. Without JavaScript, use words that do not pretend to be the address. Update the test at `site.spec.ts:1111`, which expects `/requested/page`.
-- **CON-19.** The eight tags are `linux`, `windows`, `wsl`, `hardware`, `storage`, `cryptocurrency`, `android` and `smartphones`. Add `public/_redirects`. Cloudflare applies redirects before files, so this must merge with the tag changes, not before. Give each address with and without its last slash, and state 301, as the default is 302:
-  - `windows-10` → `windows`; `ubuntu` → `linux`; `ssd`, `hdd` → `storage`; `computers`, `technology` → `hardware`
-  - `nokia`, `redmi`, `oneplus` → `smartphones`; `nft`, `bitcoin` → `cryptocurrency`; `guides-and-tutorials` → `/tags/`
-  - `/feed`, `/rss` → `/rss.xml`
-- **Tests.** In `site.spec.ts:1149`, replace `/tags/guides-and-tutorials/` with `/tags/smartphones/`, which exists before and after.
+- **OPS-8.** Add `public/_redirects`, sending `/feed` and `/rss` to `/rss.xml`, each with and without its last slash. State 301, as Cloudflare's default is 302.
 
 ## 7. Integration and review
 
-The lead does this for PR 1, PR 2 and PR 3.
+The lead does this for PR 1 and PR 2.
 
-1. Create `fix/review-ui`, `fix/review-model` or `fix/review-content` from `main`. Merge the package branches one at a time, with `npm run check` and a build after each.
+1. Create `fix/review-ui` or `fix/review-model` from `main`. Merge the package branches one at a time, with `npm run check` and a build after each. Confirm that `git diff main -- src/content/blog` is empty.
 2. Apply the requests agents made for files they do not own. For PR 1 this includes `data-astro-reload` on the feed address in `index.astro`.
-3. Update the "Blog UI Notes" in `AGENTS.md`: shelf delay, search correction, sticky contents line, byline, what the arrow means, `updateNote`. Leave the shared section alone unless all three sites change.
+3. Update the "Blog UI Notes" in `AGENTS.md`: shelf delay, search correction, sticky contents line, byline, what the arrow means, and that articles are copies of Medium. Leave the shared section alone unless all three sites change.
 4. Run the whole suite in independent parts, side by side:
 
    ```sh
@@ -378,7 +355,7 @@ The lead does this for PR 1, PR 2 and PR 3.
    Then run `npm run test:lighthouse` alone, as other work changes its timings.
 5. Start two new reviewers who wrote none of the code:
    - **Code review** of the full diff: bugs, listeners left behind after navigation, broken `AGENTS.md` rules, loosened tests.
-   - **Use review** in a browser on the Cloudflare preview: repeat each original problem in the PR, at 390 and 1440px, in both themes, with keyboard only and with reduced motion. For PR 3, read all four articles from start to finish and check each source.
+   - **Use review** in a browser on the Cloudflare preview: repeat each original problem in the PR, at 390 and 1440px, in both themes, with keyboard only and with reduced motion.
 6. Fix what they confirm, and have it checked again. Open the PR with screenshots, the IDs closed, and the commands run. Then stop: the owner merges.
 7. After the merge, repeat the High items on the live site.
 
@@ -390,39 +367,39 @@ Someone needs to try these by hand after PR 1: an iPhone and an Android phone (k
 
 ## 8. Owner actions
 
-- [ ] **D1:** analytics on or off (OPS-3).
+All optional:
+
 - [ ] **D3, OPS-1:** in the `main` ruleset, require the checks `check and Lighthouse` and the five `e2e (…)`, and the fixture job once it exists.
-- [ ] **D3, OPS-7:** review the Dependabot and secret scanning settings.
 - [ ] **D4:** canonical links on Medium.
-- [ ] **D2:** approve the wording in PR 3.
+- [ ] **D11:** Medium's wording for the 12 differences.
 - [ ] **HSTS:** the domain sends `max-age=0`, which switches it off. Consider turning it on in Cloudflare, starting with a short time. It affects the sister sites too.
 
-**No action:** a Content-Security-Policy, which gives little on a static site with no logins and would need care for inline scripts and Pagefind. Early Hints named the previous deployment's files for a moment after a deploy, then corrected themselves; those files still loaded.
+**No action:** Dependabot and secret scanning (OPS-7), unless the owner wants them: the site has no server or secrets, and `npm audit` is clean. Also a Content-Security-Policy, which gives little on a static site with no logins and would need care for inline scripts and Pagefind. Early Hints named the previous deployment's files for a moment after a deploy, then corrected themselves; those files still loaded.
 
 ## 9. Coverage
 
 | ID | Package | | ID | Package | | ID | Package |
 |---|---|---|---|---|---|---|---|
-| DESK-1 | U1 | | APP-1 | U2 | | CON-1 | C1 |
-| DESK-2 | U2 | | APP-2 | U1 | | CON-2 | C2 |
-| DESK-3 | U3 | | APP-3 | U3 | | CON-3 | C1, C2, C3, C4 |
-| DESK-4 | U5 | | APP-4 | M1 | | CON-4 | F0, U4, T1 |
-| DESK-5 | U5 | | APP-5 | M1 | | CON-5 | C4 |
-| DESK-6 | U1, M1 | | APP-6 | U4 | | CON-6 | C4, T1 |
-| DESK-7 | U4, U5 | | APP-7 | U4 | | CON-7 | C2 |
-| DESK-8 | U1 | | APP-8 | U5 | | CON-8 | C1 |
-| DESK-9 | F0, U2, U4 | | APP-9 | U2 | | CON-9 | C4 |
-| MOB-1 | U4, D7 | | APP-10 | U5 | | CON-10 | C1 |
-| MOB-2 | U2 | | APP-11 | U1, M1 | | CON-11 | C3 |
-| MOB-3 | U2 | | APP-12 | F0, U3, U5, M1 | | CON-12 | U1, C5, D6 |
-| MOB-4 | U4, D9 | | OPS-1 | T1, D3 | | CON-13 | C5, D5 |
-| MOB-5 | U4, C1 | | OPS-2 | T1 | | CON-14 | C1 |
-| MOB-6 | U4 | | OPS-3 | owner, D1 | | CON-15 | U2 |
-| MOB-7 | C2 | | OPS-4 | U4, M1, T1 | | CON-16 | C1, C2, C3, C4 |
-| MOB-8 | U2 | | OPS-5 | M1, T1 | | CON-17 | C1, C2, C3, C4 |
-| MOB-9 | U2, U4, C5 | | OPS-6 | T1 | | CON-18 | C1, C2, C4 |
-| A11Y-1 | U3 | | OPS-7 | T1, D3 | | CON-19 | M1, C1 to C5, D11 |
-| A11Y-2 | U3 | | OPS-8 | M1, D12 | | CON-20 | none, D10 |
+| DESK-1 | U1 | | APP-1 | U2 | | CON-1 | left, D2 |
+| DESK-2 | U2 | | APP-2 | U1 | | CON-2 | left, D2 |
+| DESK-3 | U3 | | APP-3 | U3 | | CON-3 | left, D2 |
+| DESK-4 | U5 | | APP-4 | M1 | | CON-4 | U4 |
+| DESK-5 | U5 | | APP-5 | M1 | | CON-5 | left, D2 |
+| DESK-6 | U1, M1 | | APP-6 | U4 | | CON-6 | T1; articles D11 |
+| DESK-7 | U4, U5 | | APP-7 | U4 | | CON-7 | U4 |
+| DESK-8 | U1 | | APP-8 | U5 | | CON-8 | left, D2 |
+| DESK-9 | F0, U2, U4 | | APP-9 | U2 | | CON-9 | left, D2 |
+| MOB-1 | U4, D7 | | APP-10 | U5 | | CON-10 | left, D2 |
+| MOB-2 | U2 | | APP-11 | U1, M1 | | CON-11 | left, D2 |
+| MOB-3 | U2 | | APP-12 | F0, U3, U5, M1 | | CON-12 | U1, P1, D6 |
+| MOB-4 | U4, D9 | | OPS-1 | T1, D3 | | CON-13 | P1, D5 |
+| MOB-5 | U4 | | OPS-2 | T1 | | CON-14 | left, D2 |
+| MOB-6 | U4 | | OPS-3 | T1, P1, D1 | | CON-15 | U2 |
+| MOB-7 | left, D2 | | OPS-4 | U4, M1, T1 | | CON-16 | left, D2 |
+| MOB-8 | U2 | | OPS-5 | M1, T1 | | CON-17 | left, D2 |
+| MOB-9 | U2, U4, P1 | | OPS-6 | T1 | | CON-18 | left, D2 |
+| A11Y-1 | U3 | | OPS-7 | declined, D3 | | CON-19 | left, D2 |
+| A11Y-2 | U3 | | OPS-8 | M1, P1, D12 | | CON-20 | left, D10 |
 | A11Y-3 | U5 | | OPS-9 | M1 | | | |
 | A11Y-4 | U1, D8 | | OPS-10 | M1 | | | |
 | A11Y-5 | U1 | | OPS-11 | T1 | | | |
