@@ -1,6 +1,6 @@
 import { navigate } from 'astro:transitions/client';
 import { isKeyboardClick } from '@/lib/focus-return';
-import { scriptsSettled } from '@/lib/page-scripts';
+import { isSearchFailure } from '@/lib/navigation-status';
 
 /**
  * Opens Search ready to type in: from Ctrl/Cmd+K, and from the Search link by mouse or keyboard. A tap
@@ -11,12 +11,17 @@ const searchField = () => document.querySelector<HTMLInputElement>('pagefind-inp
 
 /** The text typed while Search opens; undefined when it is not opening. */
 let typed: string | undefined;
+/** How long to keep the keys when Search neither opens nor fails. */
+const PATIENCE = 15_000;
+let patience = 0;
 /** Counts the times Search was asked for, to tell the latest from one it replaced. */
 let requests = 0;
 
 function openSearch(link: HTMLElement | null): void {
   typed ??= '';
   requests += 1;
+  clearTimeout(patience);
+  patience = window.setTimeout(() => (typed = undefined), PATIENCE);
   // Naming the search link as the source gives the shortcut the same pending feedback as a tap.
   navigate('/search/', { info: { focusSearch: true }, sourceElement: link ?? undefined }).catch((error) => {
     typed = undefined;
@@ -87,12 +92,15 @@ export function initSearchFocus(): void {
 
   // Scope focus to this navigation. A cancelled shortcut must not affect a later Search visit.
   document.addEventListener('astro:before-swap', (event) => {
-    if (event.info?.focusSearch) event.newDocument.querySelector('pagefind-input')?.setAttribute('data-focus-search', '');
+    if (!event.info?.focusSearch) return;
+    const search = event.newDocument.querySelector('pagefind-input');
+    search?.setAttribute('data-focus-search', '');
+    // An error page came instead.
+    if (!search) typed = undefined;
   });
-  // The search page has run its scripts and still has no field, so search failed to load.
-  document.addEventListener('astro:page-load', () => {
-    if (scriptsSettled() && document.querySelector('pagefind-input') && !searchField()) typed = undefined;
-  });
+  window.addEventListener('error', (event) => {
+    if (isSearchFailure(event)) typed = undefined;
+  }, { capture: true });
 
   // Pagefind can replace the field while it loads, so find the one that got focus.
   document.addEventListener('focusin', (event) => {

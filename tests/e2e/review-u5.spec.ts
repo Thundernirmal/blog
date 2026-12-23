@@ -107,6 +107,47 @@ test('scripts of an article that arrive before the search page do not lose what 
   await expect(searchField(page)).toHaveValue('nvme');
 });
 
+/** Whether the page gets letters and Space, and not the search that is opening. */
+const keysReachPage = (page: Page) => page.evaluate(() => [' ', 'a'].every((key) =>
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))));
+
+test('when the search script fails, the page says so and has its keys back, even before it has loaded', async ({ page }) => {
+  // A picture that never arrives holds back the page's load event.
+  await page.route(/\/_astro\/[^/]+\.(?:webp|avif|png|jpe?g)$/, () => undefined);
+  await page.route(searchScript, (route) => route.abort());
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme');
+  await expect(async () => {
+    await page.keyboard.press('Control+K');
+    await expect(page).toHaveURL(searchPage, { timeout: 2000 });
+  }).toPass();
+  await expect(status(page)).toHaveText("Couldn't load search. Try again.");
+  expect(await keysReachPage(page)).toBe(true);
+});
+
+test('an error page in place of Search gives the keys back', async ({ page }) => {
+  await page.goto('/blog/');
+  await page.route(searchPage, (route) => route.fulfill({ path: 'dist/404.html', status: 200, contentType: 'text/html' }));
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('main h1')).toHaveText('Path not found.');
+  expect(await keysReachPage(page)).toBe(true);
+});
+
+test('a Search that never opens gives the keys back after a while', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/blog/');
+  const release = await hold(page, searchPage);
+  try {
+    await page.keyboard.press('Control+K');
+    await expect(status(page)).toHaveText('Loading Search articles…');
+    expect(await keysReachPage(page)).toBe(false);
+    await page.clock.runFor(16_000);
+    expect(await keysReachPage(page)).toBe(true);
+  } finally {
+    release();
+  }
+});
+
 test('while Search opens, Enter follows no link, Escape drops the text and other keys are left alone', async ({ page }) => {
   await page.goto('/blog/');
   const release = await hold(page, searchPage);

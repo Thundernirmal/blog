@@ -1,5 +1,13 @@
 import type { TransitionBeforePreparationEvent } from 'astro:transitions/client';
-import { scriptsSettled } from '@/lib/page-scripts';
+
+/**
+ * Whether this error means that the search box will not start. `astro:page-load` cannot tell: it waits for the
+ * whole page, and the one of an article just left may come over the search page. Blockers often stop the
+ * visit counter, which says nothing about search.
+ */
+export const isSearchFailure = ({ target }: Event) => target instanceof HTMLScriptElement
+  && target.src.startsWith(`${location.origin}/_astro/`)
+  && document.querySelector('pagefind-input:not(:defined)') !== null;
 
 let initialized = false;
 let finishPending: (() => void) | undefined;
@@ -67,11 +75,12 @@ export function initNavigationStatus(): void {
     const finish = showProgress('search');
     if (!finish) return;
     customElements.whenDefined('pagefind-input').then(() => finish());
-    document.addEventListener('astro:page-load', function check() {
-      if (!scriptsSettled()) return;
-      document.removeEventListener('astro:page-load', check);
-      if (!customElements.get('pagefind-input')) finish("Couldn't load search. Try again.");
-    });
+    // A failed script tells only itself, so listen on the way down.
+    window.addEventListener('error', function check(event) {
+      if (finishPending === finish && !isSearchFailure(event)) return;
+      window.removeEventListener('error', check, { capture: true });
+      finish("Couldn't load search. Try again.");
+    }, { capture: true });
   });
 
   window.addEventListener('pageshow', (event) => {

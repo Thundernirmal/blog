@@ -34,9 +34,9 @@ async function contrasts(elements: Locator, property: 'color' | 'textDecorationC
   }, property);
 }
 
-for (const route of ['/', wsl, '/blog/', '/tags/', '/search/?q=linux']) {
-  test(`every kind of control on ${route} shows its focus in high-contrast mode`, async ({ page }) => {
-    // Two screenshots for each of some twenty kinds, and WebKit takes most of a second for one.
+// Two screenshots for each kind of control, and WebKit is slow to take them on the home page, so that comes in two parts.
+for (const [route, part, parts] of [['/', 1, 2], ['/', 2, 2], [wsl, 1, 1], ['/blog/', 1, 1], ['/tags/', 1, 1], ['/search/?q=linux', 1, 1]] as const) {
+  test(`every kind of control on ${route} shows its focus in high-contrast mode (${part} of ${parts})`, async ({ page }) => {
     test.slow();
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await page.goto(route);
@@ -63,7 +63,7 @@ for (const route of ['/', wsl, '/blog/', '/tags/', '/search/?q=linux']) {
     });
     expect(count).toBeGreaterThan(5);
 
-    for (let kind = 0; kind < count; kind += 1) {
+    for (let kind = part - 1; kind < count; kind += parts) {
       const control = page.locator(`[data-kind="${kind}"]`);
       await control.scrollIntoViewIfNeeded();
       await control.focus();
