@@ -1,5 +1,6 @@
 ---
 import { SITE } from '@/config';
+import { SOCIAL_CARD } from '@/lib/social-card';
 
 interface Props {
   title: string;
@@ -23,11 +24,11 @@ const {
   title,
   description = SITE.description,
   canonicalPath = Astro.url.pathname,
-  image = '/og-default.png',
+  image = SOCIAL_CARD.src,
   imageAlt,
-  imageWidth = image === '/og-default.png' ? 1200 : undefined,
-  imageHeight = image === '/og-default.png' ? 630 : undefined,
-  imageType = image === '/og-default.png' ? 'image/png' : undefined,
+  imageWidth = image === SOCIAL_CARD.src ? SOCIAL_CARD.width : undefined,
+  imageHeight = image === SOCIAL_CARD.src ? SOCIAL_CARD.height : undefined,
+  imageType = image === SOCIAL_CARD.src ? SOCIAL_CARD.type : undefined,
   type = 'website',
   publishedAt,
   updatedAt,

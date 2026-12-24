@@ -119,6 +119,10 @@ function normalizeHeadings(document, title) {
 }
 
 function combineAdjacentCodeBlocks(document) {
+  // Medium ends most lines of code with <br>, which textContent leaves out.
+  for (const lineBreak of Array.from(document.querySelectorAll('pre br'))) {
+    lineBreak.replaceWith(document.createTextNode('\n'));
+  }
   for (const block of Array.from(document.querySelectorAll('pre'))) {
     if (!block.parentNode) continue;
     const lines = [block.textContent];

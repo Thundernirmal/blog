@@ -36,7 +36,7 @@ npm run test:lighthouse
 
 CI also runs WebKit. To include it locally, install Playwright’s WebKit system dependencies and run `PLAYWRIGHT_ALL_BROWSERS=1 npm test`.
 
-`npm test` runs the type check, the script tests, the build and Playwright, in that order. `npm run test:e2e` tests whatever is in `dist/`, so build first.
+`npm test` runs the type check, the script tests, the build and Playwright, in that order. `npm run test:e2e` tests whatever is in `dist/`, so build first. The tests start a server of their own on port 4415 (`PORT` changes it) and stop if something already uses it, so they never test a development server by mistake.
 
 `npm run test:fixture` builds a temporary copy of the site with generated posts and tests what the real articles cannot show, such as many pages and a draft. The copy takes about 700 MB in the temporary folder, which `TMPDIR` can change, and is deleted afterwards. CI runs it as its own job.
 
@@ -114,13 +114,13 @@ Cloudflare Pages is connected to the GitHub repository. Merging to `main` publis
 | Node | 24.24.0, from `.node-version` |
 | Adapter | None; static output |
 
-Response headers come from `public/_headers`; the build adds the home page's preload hints to the copy in `dist/`. Cloudflare Web Analytics is on in the Cloudflare dashboard. Cloudflare adds its script while delivering a page, so it is not in `dist/`.
+Response headers come from `public/_headers`; the build adds the home page's preload hints to its rule in the copy in `dist/`. Cloudflare Web Analytics is on in the Cloudflare dashboard. Cloudflare adds its script while delivering a page, so it is not in `dist/`.
 
 After a deployment, run `npm run check:live`. If something is wrong, roll back to the previous deployment in the Cloudflare dashboard, then revert the commit.
 
 ## Social card and icons
 
-`npm run draw:images` draws `public/og-default.png` and the home-screen icon `public/favicon.png` from the SVG files beside them, in Playwright's Chromium with the site's own fonts. Run it after changing either SVG.
+`npm run draw:images` draws `public/og-default.png` and the home-screen icon `public/favicon.png` from the SVG files beside them, in Playwright's Chromium with the site's own fonts. Run it after changing either SVG. The address of the card in each page's metadata carries a hash of the picture, so caches fetch a changed card at once.
 
 ## Structure
 

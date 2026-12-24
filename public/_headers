@@ -5,6 +5,23 @@
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   Cross-Origin-Opener-Policy: same-origin
 
+# A page fetched when its link is hovered is still fresh for the click. Pages joins the values of every rule
+# that matches, so a page may match only one of these. The build adds Link to the rule for "/".
+/
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+
+/blog/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+
+/tags/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+
+/about/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+
+/search/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -18,8 +35,9 @@
 /pagefind/*.pf_fragment
   Cache-Control: public, max-age=31536000, immutable
 
+# These names stay the same when the picture changes, and a deploy does not clear them.
 /*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /*.svg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

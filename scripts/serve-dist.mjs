@@ -51,6 +51,10 @@ export const server = createServer((request, response) => {
   if (response.statusCode === 200 && pathname.startsWith('/_astro/')) {
     response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   }
+  // As public/_headers does, so that a page fetched on hover serves the click.
+  if (response.statusCode === 200 && filePath.endsWith('.html')) {
+    response.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+  }
   const file = createReadStream(filePath);
   if (/\.(html|css|js|json|xml|svg)$/.test(filePath)) {
     response.setHeader('Vary', 'Accept-Encoding');

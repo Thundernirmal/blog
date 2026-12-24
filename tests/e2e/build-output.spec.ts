@@ -20,7 +20,19 @@ test('home preloads its stylesheet and shared router chunk through Pages headers
   const router = await page.evaluate(() => performance.getEntriesByType('resource')
     .map((entry) => new URL(entry.name).pathname).find((path) => path.startsWith('/_astro/router.')));
   expect(router).toBeTruthy();
-  expect(headers).toContain(`\n/\n  Link: <${css}>; rel=preload; as=style, <${router}>; rel=preload; as=script; crossorigin\n`);
+  // Pages keeps only the last rule for a path, so "/" has one, with both its headers.
+  expect(headers.match(/^\/$/gm)).toHaveLength(1);
+  expect(headers).toContain(`\n/\n  Link: <${css}>; rel=preload; as=style, <${router}>; rel=preload; as=script; crossorigin\n  Cache-Control: public, max-age=60, stale-while-revalidate=600\n`);
+});
+
+test('exactly one cache rule covers each page, so the click can use what the hover fetched', async () => {
+  const headers = await readFile('dist/_headers', 'utf8');
+  const cached = [...headers.matchAll(/^(\/\S*)\n(?: {2}.*\n)*? {2}Cache-Control: (.*)$/gm)];
+  for (const path of builtPages().keys()) {
+    if (path === '/404.html') continue; // No link leads there.
+    const rules = cached.filter(([, pattern]) => pattern!.endsWith('*') ? path.startsWith(pattern!.slice(0, -1)) : path === pattern);
+    expect(rules.map(([, , value]) => value), path).toEqual(['public, max-age=60, stale-while-revalidate=600']);
+  }
 });
 
 test('home loads few first-party scripts and neither React nor Pagefind', async ({ page, request }) => {
